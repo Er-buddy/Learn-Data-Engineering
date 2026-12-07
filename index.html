@@ -1088,6 +1088,16 @@ Object.assign(LAB,{
 "Caching":{e:"Caching is like photocopying notes you'll need again, instead of rewriting them from the textbook every time. It's only worth it if you'll use them more than once.",s:"I persist a DataFrame only when it's reused by multiple actions and expensive to recompute, choose a storage level that fits (memory-and-disk is the safe default for DataFrames), materialize it with an action, and unpersist it afterwards. Caching data used once only wastes memory.",u:cacUI},
 "UDFs vs built-ins":{e:"Built-in functions are like speaking Spark's own language. A Python UDF is like using a translator for every single word: correct, but slow.",s:"Built-in functions run in the JVM, are optimized by Catalyst and code generation, and handle NULLs. Python UDFs serialize every row to Python, block pushdown and use overhead memory. When I need Python, I prefer pandas UDFs with Arrow batches.",u:udfUI},
 "Structured Streaming":{e:"Streaming is a never-ending table. Late events are like latecomers to class: the watermark is how long the teacher waits before closing attendance. The checkpoint is a bookmark so the job can resume after a crash.",s:"Structured Streaming processes data in micro-batches with event-time windows. Watermarks bound how late data can be and let Spark drop old state. Output modes control what's emitted, and checkpoints store offsets and state for recovery; with an idempotent or transactional sink this gives end-to-end exactly-once.",u:stUI}});
+function simFrame(){
+  setTimeout(()=>{
+    const f=document.getElementById("simframe"),src=document.getElementById("sim-src");
+    if(!f||!src)return;
+    const fit=()=>{try{const d=f.contentDocument;if(d&&d.body)f.style.height=Math.max(600,d.documentElement.scrollHeight+20)+"px";}catch(e){}};
+    f.onload=()=>{fit();try{new ResizeObserver(fit).observe(f.contentDocument.body);}catch(e){setInterval(fit,800);}};
+f.srcdoc=src.innerHTML.replace('<script type="text/plain" id="simjs">','<script>');
+  },0);
+  return `<iframe id="simframe" title="System design simulator" style="width:100%;height:700px;border:0.5px solid var(--border);border-radius:12px;background:var(--surface-2)"></iframe>`;
+}
 /* ---------- knowledge graph ---------- */
 const labs=(ids)=>ids.map(id=>({id,type:"lab"}));
 const TREE={id:"Data engineering",kids:[
@@ -1098,6 +1108,7 @@ const TREE={id:"Data engineering",kids:[
 {id:"Spark",d:"How big jobs run fast",kids:[{id:"Spark doctor",type:"lab"},{id:"How Spark runs",d:"Driver, DAG, plan",kids:labs(["Architecture","Jobs, stages, tasks","Catalyst and explain"])},{id:"Moving data",d:"Partitions and files",kids:labs(["Partitions","Shuffle","Small files"])},{id:"Joins and skew",d:"The usual slow part",kids:labs(["Broadcast join","Skew","AQE"])},{id:"Memory and code",d:"OOM, cache, UDFs",kids:labs(["Memory and OOM","Caching","UDFs vs built-ins"])},{id:"Structured Streaming",type:"lab"}]},
 {id:"SQL patterns",d:"10 interview patterns",kids:[{id:"Pattern finder",type:"lab"},{id:"Ranking",d:"Order and pick rows",kids:labs(["Window functions","Top-N per group","Deduplication"])},{id:"Running and comparing",d:"Totals and changes",kids:labs(["Running totals","Period over period"])},{id:"Streaks and sessions",d:"Group by time",kids:labs(["Gaps and islands","Sessionization"])},{id:"Reshaping and finding",d:"Missing, wide, filled",kids:labs(["Anti-join","Pivot","Date spine"])}]},
 {id:"Governance",d:"Find, protect, trust",kids:[{id:"Know your data",d:"Catalog and lineage",kids:labs(["Data catalog","Data lineage"])},{id:"Protect your data",d:"Access and privacy",kids:labs(["Access control","PII protection"])},{id:"Trust your data",d:"Quality and compliance",kids:labs(["Data observability","Compliance and retention"])},{id:"Run governance",d:"People and platform",kids:labs(["Ownership roles","Governance platform"])}]},
+{id:"System design",d:"Mock interviews",kids:[{id:"Design simulator",type:"sim"}]},
 {id:"Practice",d:"Compare, apply, test",kids:[{id:"Compare",type:"cmp"},{id:"Scenarios",type:"scn"},{id:"Quiz",type:"quiz"}]}]};
 const NODE={};
 (function build(n,p){NODE[n.id]=n;n.path=p?[...p.path,n.id]:[];n.depth=n.path.length;(n.kids||[]).forEach(k=>build(k,n));})(TREE,null);
@@ -1131,6 +1142,7 @@ if(n.type==="card")body=`<div class="card">${cardUI(n.id)}</div>`;
 else if(n.type==="lab"){const l=LAB[n.id];body=`<div class="card"><div class="eli"><i class="ti ti-mood-smile" aria-hidden="true"></i> ${l.e}</div>${l.u()}<div class="say"><span style="font-weight:500">Say this in an interview:</span> ${l.s}</div></div>`;}
 else if(n.type==="cmp")body=`<div class="card">${compareUI()}</div>`;
 else if(n.type==="scn")body=scenUI();
+else if(n.type==="sim")body=simFrame();
 else body=quizUI();
 const sib=NODE[n.path[n.path.length-2]].kids,idx=sib.findIndex(k=>k.id===n.id),nx=sib[idx+1];
 return head+body+(nx?`<div class="row" style="justify-content:flex-end;margin-top:14px"><button onclick="go('${nx.id}')">Next: ${nx.id} <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>`:"");}
@@ -1145,5 +1157,302 @@ box.innerHTML=hits.length?hits.map(n=>`<button onclick="go('${n.id}')">${n.id}<s
 document.addEventListener("click",e=>{if(!e.target.closest(".search"))document.getElementById("res").style.display="none";});
 R();
 </script>
+<template id="sim-src">
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Engineering System Design Simulator</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3/dist/tabler-icons.min.css">
+<style>
+:root{--page:#faf9f6;--surface:#ffffff;--text:#1f1e1d;--text2:#5f5e5a;--muted:#8a8984;--acc:#185FA5;--accbg:#E6F1FB;--accb:#378ADD;--ok:#3B6D11;--okbg:#EAF3DE;--okb:#639922;--bad:#A32D2D;--badbg:#FCEBEB;--badb:#E24B4A;--warn:#854F0B;--warnbg:#FAEEDA;--warnb:#BA7517;--neutral:#F1EFE8;--border:rgba(0,0,0,.12);--borders:rgba(0,0,0,.25);--r:8px;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root{--page:#1c1b1a;--surface:#262523;--text:#f1efe8;--text2:#b4b2a9;--muted:#888780;--acc:#85B7EB;--accbg:#0f2a44;--accb:#378ADD;--ok:#97C459;--okbg:#1d2e10;--okb:#639922;--bad:#F09595;--badbg:#3a1616;--badb:#E24B4A;--warn:#EF9F27;--warnbg:#3a2808;--warnb:#BA7517;--neutral:#2c2c2a;--border:rgba(255,255,255,.12);--borders:rgba(255,255,255,.25)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);font-family:var(--sans);font-size:15px;line-height:1.6}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:22px;font-weight:500;margin:0}
+.sub{color:var(--text2);font-size:14px;margin:2px 0 14px}
+button,input,select{font-family:inherit;color:var(--text)}
+button{font-size:13px;padding:6px 12px;border:0.5px solid var(--borders);border-radius:var(--r);background:var(--surface);cursor:pointer}
+button:hover{border-color:var(--muted)}button:disabled{opacity:.5;cursor:default}
+button.on{background:var(--accbg);color:var(--acc);border-color:var(--accb)}
+input[type=number]{font-size:14px;padding:6px 10px;border:0.5px solid var(--borders);border-radius:var(--r);background:var(--surface);width:130px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}.tabs button{font-size:14px;padding:8px 14px;display:flex;gap:6px;align-items:center}
+.card{border:0.5px solid var(--border);border-radius:12px;padding:16px 18px;background:var(--surface)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0;font-size:13px}
+.note{font-size:14px;line-height:1.6;margin-top:10px}.hint{font-size:13px;color:var(--text2)}
+.big{font-size:22px;font-weight:500}.err{font-size:13px;color:var(--bad);margin-top:6px}
+.callout{border-left:2px solid var(--accb);padding:8px 12px;background:var(--accbg);font-size:14px;line-height:1.6}
+.pill{display:inline-block;font-size:12px;padding:2px 10px;border-radius:999px;background:var(--neutral);color:var(--text2);margin:2px 4px 2px 0}
+.chip{font-size:13px;padding:6px 12px;border-radius:999px;margin:4px 6px 0 0}
+.opt{display:block;width:100%;text-align:left;font-size:14px;padding:9px 12px;margin-top:6px;line-height:1.5}
+.OK{background:var(--okbg)!important;color:var(--ok)!important;border-color:var(--okb)!important}
+.BAD{background:var(--badbg)!important;color:var(--bad)!important;border-color:var(--badb)!important}
+.WARN{background:var(--warnbg)!important;color:var(--warn)!important;border-color:var(--warnb)!important}
+table.t{border-collapse:collapse;font-size:13.5px;width:100%}table.t td,table.t th{border:0.5px solid var(--border);padding:7px 9px;text-align:left;vertical-align:top}table.t th{font-weight:500;background:var(--neutral)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media (max-width:620px){.grid2,.grid4{grid-template-columns:1fr 1fr}}
+.steps{display:flex;gap:4px;margin:14px 0}.steps button{flex:1;font-size:12px;padding:8px 4px;border-radius:6px}
+.steps button.done{border-color:var(--okb)}
+.bub{border-radius:12px;padding:10px 14px;margin-top:8px;font-size:14px;line-height:1.55;max-width:88%}
+.bub.i{background:var(--neutral)}.bub.y{background:var(--accbg);color:var(--acc);margin-left:auto}
+.who{font-size:11px;color:var(--muted);display:block;margin-bottom:2px}
+.flow{display:flex;align-items:stretch;gap:4px;flex-wrap:wrap;margin-top:10px}
+.node{flex:1;min-width:120px;border:0.5px solid var(--borders);border-radius:8px;padding:8px;font-size:12.5px;line-height:1.4}
+.node .l{font-size:11px;color:var(--muted);display:block}
+.arrow{display:flex;align-items:center;color:var(--muted)}
+.meter{border:0.5px solid var(--border);border-radius:8px;padding:10px}.meter .v{font-size:20px;font-weight:500}
+.scn{cursor:pointer;transition:border-color .15s}.scn:hover{border-color:var(--accb)}
+.nd{cursor:pointer}.nd:hover circle{opacity:.75}
+ul.s{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.65}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Data engineering system design simulator</h1>
+<div class="sub">Practice the senior and architect interview round: clarify, estimate, design, survive failures, defend trade-offs, pitch.</div>
+<div class="tabs" id="tabs"></div>
+<div id="view"></div>
+</div>
+<script type="text/plain" id="simjs">
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const li=a=>a.map(x=>`<li>${x}</li>`).join("");
+let BEST={};try{BEST=JSON.parse(localStorage.getItem("sd-best")||"{}")}catch(e){BEST={}}
+function saveBest(){try{localStorage.setItem("sd-best",JSON.stringify(BEST))}catch(e){}}
+
+/* ================= FRAMEWORK ================= */
+const FW=[
+{n:"Clarify",t:"5 min",what:"Find out what the system must do before choosing any tool: who uses the data, how fresh it must be, how much there is, how correct it must be, and what constraints exist (team size, budget, compliance, existing stack).",look:["You ask about users and use cases first","You separate freshness needs per use case instead of assuming real-time","You ask about scale and growth","You ask about correctness (can we lose or duplicate data?)","You write the requirements down and confirm them"],red:["Naming tools in the first minute","Assuming everything must be real-time","Asking about trivia (colors, languages) instead of needs"],say:["Before I design anything, I'd like to understand who uses this data and how fresh it needs to be for each of them.","Let me write the requirements down, so we can check the design against them at the end."]},
+{n:"Estimate",t:"5 min",what:"Quick back-of-envelope math with round numbers: events per second (average and peak), data per day, storage per year. The goal isn't precision; it's knowing whether this is a small, medium or huge problem.",look:["You use 1 day ≈ 86,400 seconds ≈ 100,000","You include a peak factor, not just the average","You say what the numbers imply for the design"],red:["Skipping the math entirely","Spending 15 minutes on exact arithmetic","Getting numbers but never using them"],say:["That's about 1,200 events per second at peak, which is modest for Kafka. So the challenge here is latency, not throughput.","Roughly 3 TB a day raw, around 150 TB a year compressed, so partitioning and file layout will drive our query cost."]},
+{n:"Architect",t:"15 min",what:"Draw the flow: sources, ingestion, processing, storage, serving, plus orchestration, quality and governance. Justify every box with a requirement and mention one alternative.",look:["Every component maps to a requirement","You mention alternatives and why you didn't pick them","You keep it as simple as the requirements allow","You include a serving layer and data quality, not just pipes"],red:["Buzzword soup (every tool you know)","Streaming everything when daily is enough","No answer to 'who reads this and how?'"],say:["I'm choosing Flink over Spark micro-batch because features must be fresh within seconds. If minutes were fine, I'd take the simpler Spark option.","I'd start with a managed service here because the team is small and on-call time matters more than license cost."]},
+{n:"Break it",t:"10 min",what:"Walk through what happens when things go wrong: duplicates, late data, crashes, schema changes, outages, backfills. Senior candidates bring this up before the interviewer does.",look:["Idempotent writes and deduplication keys","Checkpoints, replay from a durable log, dead-letter queues","Late data handling and backfill strategy","Monitoring, alerting and data contracts"],red:["Only describing the happy path","'It won't fail' or 'we'll just rerun it' without saying how"],say:["Let me walk through failure modes, because that's where pipelines actually hurt.","Every write is idempotent, so a retry or a backfill for any date gives the same result."]},
+{n:"Defend",t:"5 min",what:"The interviewer changes the requirements: 10x scale, lower cost, lower latency, a new regulation. Show calm trade-off thinking and adjust the design, rather than starting over.",look:["You name the trade-off explicitly (what you gain and what you give up)","You change the smallest part of the design that solves it","You use numbers"],red:["Rebuilding the whole design","Getting defensive","Agreeing to everything with no cost"],say:["The trade-off is higher cost and on-call load for lower latency. Given the requirement, I'd accept it only for this one path.","At 10x, the bottleneck moves to the shuffle in the daily job, so I'd make it incremental per partition."]},
+{n:"Pitch",t:"2 min",what:"Summarize the design against the requirements, name the main risks, and say how it would evolve. This is what the interviewer writes in their notes.",look:["A structured recap tied to requirements","Honest risks and mitigations","A sensible phase 2"],red:["Running out of time with no summary","Ending with 'so yeah, that's it'"],say:["To recap: we meet the 1-second decision with precomputed features, keep exactly-once with checkpoints and idempotent sinks, and the main risk is feature store availability, which we cover with a fallback.","Phase 2 would add a feature store and automated retraining."]}];
+
+/* ================= SCENARIOS ================= */
+const SCN=[
+{id:"fraud",title:"Real-time fraud detection",co:"PayFast, a card payments company",lvl:"Senior",focus:["streaming","low latency","correctness"],
+prompt:"Design a system that flags fraudulent card payments before they are approved.",
+cq:[["How fast must the fraud decision be made?",1,"Within 1 second. The payment waits for the score."],["How many payments per day, and what is the peak?",1,"20 million per day. Peak is 5x the average during sales."],["What signals does the fraud model need?",1,"Per-card counts and spend over the last 10 minutes, 1 hour and 24 hours, plus device and merchant history."],["Is it acceptable to lose or double-count an event?",1,"No. Double counting blocks real customers; lost events let fraud through."],["Who else needs this data?",1,"Analysts and data scientists need every payment and decision in the warehouse within 1 hour, for investigations and model training."],["Should we run this on Kubernetes?",0,"That's a solution, not a requirement. Ask about needs first; infrastructure comes later."],["Which programming language does the team prefer?",0,"Useful later, but it doesn't shape the architecture. Latency, scale and correctness do."],["Can we keep data for 10 years?",0,"Retention matters, but it doesn't drive this design. You missed a chance to ask about latency or correctness."]],need:5,
+facts:"20 million payments per day. Peak is 5x the average. Each event is about 1 KB. Keep raw events for 2 years. Parquet compresses about 5x.",
+eq:[["Average payments per second",231,"per second","20,000,000 / 86,400 ≈ 231."],["Peak payments per second",1157,"per second","231 × 5 ≈ 1,160."],["Raw data per day",20,"GB","20 million × 1 KB = 20 GB."],["Compressed storage for 2 years",2.9,"TB","20 GB × 730 days / 5 ≈ 2.9 TB."]],
+insight:"About 1,200 events per second at peak is small for Kafka, and 3 TB is small for a lake. The hard parts are latency and correctness, not volume. Saying this out loud is a strong senior signal.",
+layers:[["Ingest",[["Kafka topic, partitioned by card_id","best",1500,3,5,"Durable and replayable. Keying by card_id keeps each card's events in order.",{lat:0.05}],["Nightly export from the payments database","bad",200,1,3,"Fraud would be caught a day late.",{lat:86400}],["Payment service calls the scorer directly, no log","ok",300,2,2,"Fast, but nothing is stored: if the scorer is down, events are lost and you can't replay or build history.",{lat:0.02}]]],
+["Compute features",[["Flink stateful job with sliding windows per card","best",3000,4,5,"Keyed windows with checkpointed state give fresh, exactly-once features within about a second.",{lat:1}],["Spark micro-batch every 5 minutes","ok",1500,3,4,"Simpler, but 5-minute-old features miss fast bursts of fraud.",{lat:300}],["Warehouse SQL query on every payment","bad",8000,2,3,"Seconds per query and costly. Warehouses aren't built for per-request lookups.",{lat:5,inline:1}]]],
+["Serve features",[["Online feature store backed by a key-value store","best",2500,3,5,"Millisecond lookups, and the same feature definitions offline and online, so no training-serving skew.",{lat:0.01}],["Key-value store (Redis or DynamoDB) keyed by card_id","good",1200,3,4,"Millisecond lookups. You must keep offline training features consistent yourself.",{lat:0.01}],["Query the data lake on each payment","bad",500,2,3,"Seconds per lookup: far too slow for the payment path.",{lat:10}]]],
+["Analytics and training",[["Kafka to lakehouse (Delta or Iceberg), warehouse and BI on top","best",1500,3,5,"Cheap, durable history for investigations and model training, well within 1 hour.",{ok:1}],["Keep the data only in Kafka","bad",800,1,2,"Kafka isn't an analytics store: limited retention, no easy SQL.",{ok:0}],["Copy everything into the payments database","bad",600,2,2,"Heavy analytics queries would slow down live payments.",{ok:0}]]]],
+checks:o=>[["Decision in under 1 second",o[2].lat+(o[1].inline?o[1].lat:0)<1],["Features fresh within a minute",o[0].lat+(o[1].inline?0:o[1].lat)<=60],["No data lost when a component fails",o[0].r>=4],["Analysts get data within 1 hour",!!o[3].ok]],
+dr:[["The Flink job crashes in the middle of a window and restarts.",["Restart from the latest Kafka offsets","Restore offsets and window state from the last checkpoint, and replay from there","Recompute all features from the warehouse"],1,"Checkpoints store both the read position and the window state, so nothing is lost or counted twice."],
+["The producer retries and the same payment event arrives twice.",["Ignore it, it's rare","Deduplicate on payment_id within a time window, so processing is idempotent","Turn off retries in the producer"],1,"Retries are how you avoid losing data, so duplicates are expected. Idempotency handles them."],
+["One card's events arrive out of order.",["Partition the topic by card_id, so each card's events stay in order","Use a single partition for everything","Sort them in the warehouse later"],0,"Kafka only guarantees order within a partition. A single partition would kill throughput."],
+["The feature store goes down during a sale.",["Block all payments until it recovers","Fall back to rules and default features, and alert on-call","Retry forever"],1,"Graceful degradation. Whether to fail open or closed is a business decision; say so."]],
+cb:[["The business now wants decisions in 100 ms, not 1 second.",["Switch to batch scoring","Keep features precomputed in the key-value store, so the request path only does lookups and inference","Add more Kafka partitions"],1,"The stream keeps features fresh in the background; the request path stays tiny."],
+["A new feature needs 90 days of history per card, launching tomorrow.",["Wait 90 days for the stream to fill the state","Backfill: compute the 90-day feature in batch from the lakehouse, load it into the feature store, and let the stream keep it fresh","Drop the feature"],1,"Batch for history, streaming for freshness: a standard senior pattern."]],
+pitch:["Requirements: decision within 1 second, 20M payments a day (about 1,200 per second at peak), no loss or double counting, analytics within 1 hour.","Ingest: payment events into Kafka, keyed by card_id for ordering, with replication for durability.","Compute: a Flink job with per-card sliding windows, checkpoints for exactly-once state, and dedupe on payment_id.","Serve: features in an online feature store, so scoring only does millisecond lookups, with a rules-based fallback if it's down.","Analytics: Kafka to a lakehouse for investigations and training, sharing feature definitions with the online path.","Trade-off: streaming costs more and adds on-call load, which is justified because fraud value decays in seconds."]},
+
+{id:"food",title:"Food delivery data platform",co:"QuickBite, a food delivery app in 50 cities",lvl:"Senior / architect",focus:["lakehouse","mixed freshness","small team"],
+prompt:"Design the data platform for QuickBite: live operations dashboards, finance reporting and the data science team.",
+cq:[["Who uses the data, and for what?",1,"City managers need live order dashboards; finance needs exact daily revenue; data science needs history for delivery-time and demand models."],["How fresh does each use case need to be?",1,"Live ops: under 5 minutes. Finance: daily, but exact. Data science: daily is fine."],["What are the sources?",1,"Orders and payments in PostgreSQL, rider GPS pings from the app, and marketing data from SaaS tools."],["What's the data volume?",1,"2 million orders a day. 50,000 riders send a GPS ping every 5 seconds while active, about 10 hours a day."],["How big is the data team?",1,"4 data engineers. Prefer managed services over self-hosted ones."],["Any compliance requirements?",1,"Customer phone numbers and addresses are personal data; India's DPDP Act applies, and deletion requests must be honored."],["Should we use Snowflake or Databricks?",0,"Tool choice comes after requirements."],["Can we just make everything real-time?",0,"That's a solution, not a question. Real-time everywhere is expensive; ask what freshness each user needs."]],need:5,
+facts:"2M orders per day, about 2 KB per order event. GPS: 50,000 riders, one ping every 5 seconds, active 10 hours a day, 200 bytes per ping.",
+eq:[["GPS pings per day",360,"million","50,000 × (10 × 3,600 / 5 = 7,200) = 360 million."],["GPS data per day",72,"GB","360 million × 200 bytes = 72 GB."],["GPS pings per second while active",10000,"per second","50,000 riders / 5 seconds = 10,000 per second."],["Order data per day",4,"GB","2 million × 2 KB = 4 GB."]],
+insight:"GPS is about 18x bigger than orders. GPS drives cost and the streaming design; orders drive correctness. Splitting the platform along that line is the key insight.",
+layers:[["Ingest orders and payments",[["CDC from PostgreSQL into the lake","best",1200,3,5,"Captures every change, including refunds and cancellations, with little load on the database.",{fresh:1,db:0,exact:1}],["Nightly full export","ok",300,1,3,"Fine for finance, but live ops can't get under 5 minutes, and full exports get heavier as data grows.",{fresh:1440,db:1,exact:1}],["BI tools query production PostgreSQL directly","bad",0,1,2,"Analytics load slows down orders, and there's no history.",{fresh:0,db:2,exact:0}]]],
+["Ingest rider GPS",[["App sends pings to Kafka or Kinesis","best",1500,3,5,"Built for 10,000 events per second, and replayable.",{g:1,db:0}],["Write each ping into PostgreSQL","bad",400,2,2,"10,000 telemetry writes per second would overload the order database.",{g:1,db:2}],["App uploads files every hour","ok",300,2,3,"Cheap, but the live rider map is an hour behind.",{g:60,db:0}]]],
+["Core storage and processing",[["Lakehouse (Delta or Iceberg) with bronze, silver and gold layers; dbt or Spark batch plus one streaming job for live metrics","best",6000,3,5,"Cheap storage for GPS volume, open formats for data science, clear quality layers.",{}],["Cloud warehouse with ELT and streaming ingestion","good",8000,2,4,"Simplest for a 4-person team; GPS volume makes it pricier, fine if data science works in SQL.",{}],["Self-managed Hadoop cluster","bad",7000,5,3,"Far too much operations work for 4 engineers.",{}]]],
+["Serving",[["BI on gold tables for finance, plus a real-time OLAP store (Pinot, Druid or ClickHouse) for the live dashboard","best",2500,3,5,"Each audience gets the right freshness, and finance reads one certified revenue table.",{live:1,cons:1}],["Everything from the warehouse, refreshed every few minutes","good",1500,2,4,"Simplest; works if a few minutes of delay and dashboard concurrency are acceptable.",{live:3,cons:1}],["BI dashboards directly on raw bronze tables","bad",800,1,2,"Every dashboard computes revenue differently, and numbers never match.",{live:1,cons:0}]]],
+["Orchestration and quality",[["Airflow or Dagster, dbt tests, freshness SLAs, and a catalog with owners","best",800,3,5,"Failures alert the owner, and bad data is stopped before finance sees it.",{q:1}],["Cron jobs on a virtual machine","bad",100,1,1,"No retries, no dependencies, no visibility.",{q:0}]]]],
+checks:o=>[["Live ops dashboard under 5 minutes",o[0].fresh+o[3].live<=5],["Finance gets exact, consistent revenue",!!(o[0].exact&&o[3].cons&&o[4].q)],["Production database protected",o[0].db<2&&o[1].db<2],["Live rider map within minutes",o[1].g<=5],["A 4-person team can run it",o.reduce((a,x)=>a+x.x,0)/o.length<=3.2]],
+dr:[["A refund arrives 3 days after the order, and finance has already closed that day.",["Ignore late refunds","Treat refunds as their own events, reprocess the affected date partitions idempotently (MERGE or overwrite by date), and report restatements","Edit the dashboard by hand"],1,"Late data is normal in finance. Idempotent reprocessing by partition, plus clear restatement rules."],
+["The orders table gets a new column, tip_amount.",["The pipeline crashes and is fixed by hand","CDC and the table format accept additive columns; the data contract only blocks breaking changes","Ban the app team from changing schemas"],1,"Plan for schema evolution: additive changes flow through, breaking ones are caught in CI."],
+["The nightly gold job fails at 3 AM.",["Rerun everything from scratch","Retries, then an alert to the owner; tasks are idempotent, so rerunning that date is safe; dashboards show 'data delayed'","Wait for someone to notice"],1,"Retries, alerts, idempotency and honest status are the core of reliable batch."],
+["A customer asks you to delete their data.",["Delete it from PostgreSQL only","Find every table holding their data via catalog tags, delete or anonymize it, purge old versions, and log the request","Explain that deletion is impossible in a lake"],1,"Table formats support row deletes; purge time travel history too."]],
+cb:[["Cost must drop 40% next quarter.",["Remove data science access","Find the biggest cost drivers: aggregate or downsample GPS after 30 days, move cold data to cheaper storage, auto-stop clusters, switch full rebuilds to incremental models, remove unused dashboards","Move everything back on-prem"],1,"Measure first, then cut the largest items. GPS retention is the obvious lever."],
+["Leadership wants the live dashboard to update in 10 seconds, not 5 minutes.",["Run dbt every 10 seconds","Stream events into a real-time OLAP store for that one dashboard and keep everything else batch","Refresh the BI cache faster"],1,"Pay for low latency only where it's needed."]],
+pitch:["Requirements: live ops under 5 minutes, exact daily finance numbers, daily data science, a 4-person team, personal data under DPDP.","Sizing: orders are about 4 GB a day; GPS is about 72 GB a day at 10,000 pings per second, so GPS drives cost and streaming.","Ingest: CDC from PostgreSQL for orders and payments; GPS through Kafka; SaaS data through managed connectors.","Core: a lakehouse with bronze, silver and gold layers; dbt or Spark for gold; one streaming job for live metrics.","Serving: BI on certified gold tables for finance; a real-time OLAP store for the live ops dashboard.","Reliability and governance: orchestration with retries and alerts, dbt tests and freshness SLAs, catalog with owners, PII tags with masking and a deletion workflow."]},
+
+{id:"click",title:"Clickstream analytics at scale",co:"ShopNow, a large e-commerce site and app",lvl:"Senior",focus:["high volume","event quality","query cost"],
+prompt:"Design the event data platform for product analytics: funnels, sessions, A/B test results and personalization features.",
+cq:[["How many users and events?",1,"30 million daily active users, about 100 events per user per day, about 1 KB each. Peaks at 3x during sales."],["How fresh does each use case need to be?",1,"Product analytics: daily. A/B test monitoring: hourly. Personalization features: within 15 minutes."],["Who defines the events today, and does it work?",1,"Many teams add events freely; events break often and nobody trusts the numbers."],["What are the privacy and retention rules?",1,"Keep raw events 13 months. Users can withdraw tracking consent, and that must be respected."],["How do analysts query the data?",1,"They slice by date, platform, country and experiment, mostly over the last 30 days."],["Could we just buy an analytics tool instead?",1,"They need raw events joined with orders and experiments, so an external tool alone isn't enough. Good build-or-buy question."],["How many dashboards will there be?",0,"A detail for later; it doesn't shape the core design."],["Which cloud region is cheapest?",0,"Too early. Requirements first."]],need:5,
+facts:"30M daily active users × 100 events × 1 KB. Peak is 3x the average. Parquet compresses about 8x. Raw retention is 13 months (about 395 days).",
+eq:[["Events per day",3,"billion","30 million × 100 = 3 billion."],["Average events per second",34722,"per second","3,000,000,000 / 86,400 ≈ 35,000."],["Peak events per second",104000,"per second","35,000 × 3 ≈ 104,000."],["Compressed storage for 13 months",148,"TB","3 TB a day × 395 days / 8 ≈ 148 TB."]],
+insight:"Around 100,000 events per second at peak, and about 150 TB stored. Volume is real here: partitioning, file layout and pre-aggregation decide both speed and cost, and event quality decides whether anyone trusts the results.",
+layers:[["Collect",[["Typed tracking SDK with a schema registry (data contracts at the edge)","best",1500,3,5,"Invalid events are rejected or quarantined before they pollute the lake.",{v:1}],["Each team sends free-form JSON","bad",0,1,2,"Today's breakage continues, only bigger.",{v:0}]]],
+["Transport",[["Kafka or Kinesis, with enough partitions for 100,000 events per second","best",4000,3,5,"Buffers peaks, replayable, feeds both stream and batch.",{t:1}],["Send each event straight into the warehouse via API","bad",9000,2,2,"Row-by-row inserts at 100,000 per second are slow and very costly.",{t:0}]]],
+["Process",[["Streaming job for personalization and A/B metrics, plus daily batch (Spark or dbt) for sessions and funnels","best",7000,3,5,"Each use case gets the freshness it needs, at a sensible cost.",{f15:1,ab:1}],["Stream everything","ok",14000,4,4,"Works, but daily analytics doesn't need it: double the cost and complexity.",{f15:1,ab:1}],["Nightly batch only","bad",4000,2,4,"Misses 15-minute personalization and hourly A/B monitoring.",{f15:0,ab:0}]]],
+["Store and model",[["Lakehouse tables partitioned by event_date and clustered by event_name and country; sessionized gold tables","best",4000,3,5,"Most queries touch only recent partitions and skip files they don't need.",{p:1}],["One giant raw JSON table, no partitioning","bad",3500,1,3,"Every query scans about 150 TB.",{p:0}]]],
+["Serve",[["Gold aggregates and an experiment metrics layer for BI; features pushed to an online store","best",3000,3,5,"Fast, consistent answers, and personalization reads features in milliseconds.",{g:1}],["Analysts query raw events directly","bad",6000,1,2,"Slow, expensive, and different answers for the same question.",{g:0}]]]],
+checks:o=>[["Personalization features within 15 minutes",!!(o[2].f15&&o[1].t)],["Hourly A/B monitoring",!!o[2].ab],["Events validated at the source",!!o[0].v],["Handles 100,000 events per second",!!o[1].t],["Queries don't scan 150 TB",!!(o[3].p&&o[4].g)]],
+dr:[["Mobile events arrive hours late because users were offline.",["Drop events that arrive late","Store both event_time and ingest_time, accept late data within a window, and reprocess the last few days' partitions","Assign late events to today"],1,"Analytics runs on event time. Plan a late-data window and an idempotent reprocessing of recent partitions."],
+["A release bug doubles every add_to_cart event.",["Nobody notices until next quarter","A volume anomaly monitor alerts, events are deduplicated on event_id, and the affected partitions are fixed and backfilled","Delete the whole table"],1,"Monitors plus event IDs make this a quick fix rather than a lost quarter."],
+["A user withdraws tracking consent.",["Keep the data, it's anonymous enough","Stop collecting at the SDK, then delete or anonymize their history using a pseudonymous user ID","Ignore it until an audit"],1,"Consent is enforced at collection and in storage."],
+["The daily sessionization job takes 6 hours and keeps growing.",["Buy a bigger cluster","Process only the new day's partition, filter bot traffic that causes skew, and let AQE handle the rest","Run it weekly instead"],1,"Incremental processing and removing skew beat more hardware."]],
+cb:[["Analyst query costs have tripled.",["Block analysts from querying","Enforce partition filters, add clustering and pre-aggregated tables or materialized views, and set per-team budgets","Delete old data"],1,"Most cost comes from full scans that the layout or an aggregate can prevent."],
+["Data scientists want 2-year-old raw events, but retention is 13 months.",["Restore them from backups quietly","Explain the policy; offer long-term anonymized aggregates; changes go through legal and governance","Turn off retention"],1,"Seniors respect governance and offer an alternative."]],
+pitch:["Requirements: 3 billion events a day (about 100,000 per second at peak), daily analytics, hourly A/B monitoring, 15-minute personalization, 13-month retention, consent.","Collect: a typed SDK with schema registry, so bad events are stopped at the edge.","Transport: Kafka sized for peak, feeding both streaming and batch.","Process: streaming for features and A/B metrics, daily incremental batch for sessions and funnels.","Store: about 150 TB in lakehouse tables partitioned by date and clustered by common filters, with gold aggregates and a metrics layer.","Reliability: late-data windows, event IDs for dedupe, volume monitors, and consent-aware deletion."]},
+
+{id:"migrate",title:"Legacy warehouse migration",co:"BankCo, a retail bank",lvl:"Architect",focus:["migration","risk","validation"],
+prompt:"BankCo runs a 15-year-old on-prem warehouse with 2,000 ETL jobs. Design the move to a cloud lakehouse without breaking regulatory reports.",
+cq:[["What absolutely must not break?",1,"Regulatory and finance reports. Numbers must match to the paisa, and month-end close can't slip."],["How big is it, and is all of it used?",1,"400 TB and 2,000 jobs, but usage logs show 40% of tables haven't been read in a year."],["What's the deadline, and any hard constraints?",1,"The data center lease ends in 18 months. Some data must stay in India."],["Who consumes the data today?",1,"300 BI reports, 40 downstream systems fed by nightly files, and 25 analysts writing SQL."],["What's the network link to the cloud?",1,"A dedicated 1 Gbps link."],["Can we lift-and-shift every job as it is?",0,"That's a solution. First understand what matters and what's unused."],["Which BI tool looks nicest?",0,"Not a priority for a migration of this risk level."],["Can we skip parallel testing to save time?",0,"In a bank, proving the numbers match is the whole job."]],need:5,
+facts:"400 TB total, 40% unused. Dedicated 1 Gbps link at about 70% real efficiency (1 Gbps ≈ 125 MB/s).",
+eq:[["Data to migrate after retiring unused tables",240,"TB","400 × 0.6 = 240 TB."],["Days to copy it over the link",32,"days","125 MB/s × 0.7 ≈ 87.5 MB/s ≈ 7.6 TB a day; 240 / 7.6 ≈ 32 days."]],
+insight:"A month of continuous transfer: start the bulk copy early (or use an offline transfer appliance), then keep it in sync with CDC. Retiring the unused 40% saved weeks. Saying that is exactly what architects get hired for.",
+layers:[["Strategy",[["Inventory and retire unused data; migrate by domain in waves, starting with a low-risk domain","best",0,3,5,"Shrinks scope, builds a repeatable playbook, and limits blast radius.",{w:1}],["Big-bang lift-and-shift of all 2,000 jobs","bad",0,4,2,"One giant cutover where everything can fail at once.",{w:0}],["Redesign every model from scratch first","bad",0,5,3,"Valuable, but far too slow and risky for 18 months.",{w:0}]]],
+["Data movement",[["Bulk historical load (parallel copy or transfer appliance), then CDC for ongoing changes","best",0,3,5,"History moves once; changes stay in sync until cutover.",{m:1}],["Re-copy everything over the network every night","bad",0,2,2,"240 TB a night is impossible on 1 Gbps.",{m:0}]]],
+["Transformation",[["Convert jobs to SQL, dbt or Spark with automated conversion plus review; keep logic identical first, improve later","best",0,3,4,"Like-for-like logic makes reconciliation possible.",{t:1}],["Rewrite and improve every job during migration","bad",0,5,3,"When numbers differ, you can't tell bugs from intended changes.",{t:0}]]],
+["Validation",[["Parallel run with automated reconciliation (row counts, sums, hashes per table and report) and business sign-off","best",0,3,5,"Evidence that numbers match, which regulators and auditors will ask for.",{v:1}],["Spot-check a few reports","bad",0,1,2,"Mismatches surface at month-end, in front of the regulator.",{v:0}]]],
+["Cutover and governance",[["Wave-by-wave cutover with a rollback plan; consumers repointed through views; India region for resident data; access recreated as roles","best",0,3,5,"Each wave is reversible, compliant and auditable.",{c:1}],["Switch everyone over one weekend","bad",0,2,1,"No rollback, and month-end risk.",{c:0}]]]],
+checks:o=>[["Fits the 18-month deadline",!!(o[0].w&&o[1].m&&o[2].t)],["Numbers provably match",!!(o[3].v&&o[2].t)],["Month-end close never at risk",!!(o[4].c&&o[3].v)],["Data residency respected",!!o[4].c]],
+dr:[["In parallel run, the new revenue report is off by 0.3%.",["Accept it, it's close enough","Reconcile from the lowest grain up: row counts, then sums by day and branch, then mismatching keys; check decimal types, time zones, NULL handling and cutoff times","Change the old report to match"],1,"Systematic reconciliation. Those four causes explain most mismatches."],
+["A downstream system still reads a nightly file from the old warehouse.",["Turn it off and see who complains","Generate a compatible file from the new platform until that consumer migrates, and track it in the inventory","Keep the old warehouse forever"],1,"Compatibility layers let you migrate producers before consumers."],
+["Month-end close lands in the middle of a cutover wave.",["Push through","Freeze changes around close and schedule cutover after it, with a tested rollback","Ask finance to close later"],1,"Schedule around the business calendar."],
+["600 jobs use vendor-specific SQL.",["Rewrite them all by hand first","Automated conversion plus a regression test suite, prioritized by usage","Keep those jobs on-prem"],1,"Automate the bulk, test everything, and do critical jobs first."]],
+cb:[["Leadership asks: can we finish in 6 months?",["Say yes","Show the critical path (transfer, parallel runs per wave) and offer options: retire more, migrate regulatory domains first, defer improvements to phase 2","Say it's impossible"],1,"Honest numbers plus options, not a flat yes or no."],
+["The regulator asks how you prove the numbers didn't change.",["Show the new dashboard","Reconciliation evidence per report, an audit trail, lineage from source to report, and sign-offs","Ask them to trust the vendor"],1,"Evidence beats assurances."]],
+pitch:["Requirements: exact regulatory numbers, no month-end risk, 18 months, India data residency, 300 reports and 40 feeds.","Scope: retire the unused 40%, leaving about 240 TB and fewer jobs.","Movement: bulk historical load (about a month at 1 Gbps, or an offline appliance), then CDC until cutover.","Transformation: automated conversion, like-for-like logic first, improvements in phase 2.","Validation: parallel runs with automated reconciliation and business sign-off for every report.","Cutover: domain waves with rollback, views to repoint consumers, compatibility feeds, roles and residency built in."]}];
+SCN.forEach(s=>s.layers.forEach(L=>L[1]=L[1].map(o=>Object.assign({n:o[0],f:o[1],c:o[2],x:o[3],r:o[4],w:o[5]},o[6]||{}))));
+
+/* ================= TOOLBOX ================= */
+const TOOLS=[
+["Ingest","Kafka","A durable, replayable log of events, split into partitions.","High-volume events, many consumers, replay, ordering per key.","Small daily file loads; tiny teams with no ops support (use a managed service)."],
+["Ingest","Kinesis / Pub/Sub / Event Hubs","Managed event streams from AWS, Google Cloud and Azure.","You want streaming without running Kafka yourself.","You need Kafka's ecosystem or exact Kafka semantics."],
+["Ingest","Debezium / CDC","Reads a database's transaction log to stream every insert, update and delete.","Keeping lake or warehouse copies of OLTP databases fresh, including deletes.","No access to database logs; tiny tables (a full load is simpler)."],
+["Ingest","Fivetran / Airbyte","Managed connectors that copy SaaS and database data.","Many SaaS sources and a small team.","Very high volumes where per-row pricing explodes."],
+["Process","Spark (batch)","Distributed processing for large datasets.","Big transformations, joins, ML preparation.","Small data that fits in a warehouse SQL job."],
+["Process","Spark Structured Streaming","Streaming with micro-batches on Spark.","Seconds-to-minutes latency, one engine for batch and stream.","Sub-second, heavily stateful event processing."],
+["Process","Flink","A true event-at-a-time stream processor with rich state.","Low latency, complex event-time logic, large state (fraud, real-time features).","Simple daily ETL; teams without streaming experience."],
+["Process","dbt","SQL transformations with tests and documentation, run in the warehouse.","ELT modeling, analytics engineering, tests.","Heavy non-SQL logic or streaming."],
+["Orchestrate","Airflow / Dagster","Schedules and coordinates pipelines with retries and dependencies.","Many batch pipelines across tools.","Pure streaming jobs (they run continuously)."],
+["Store","Lakehouse (Delta / Iceberg)","Open table formats on cheap object storage, with ACID writes and time travel.","Large volumes, many engines, ML plus BI, avoiding lock-in.","Tiny data and a team that only wants SQL."],
+["Store","Snowflake / BigQuery","Managed cloud warehouses.","SQL-first analytics, small teams, fast time to value.","Massive raw telemetry where storage and compute costs explode."],
+["Serve","Pinot / Druid / ClickHouse","Real-time OLAP: fast aggregations on fresh data for many users.","User-facing or live dashboards with sub-second queries.","Ad-hoc complex joins; small internal BI."],
+["Serve","Redis / DynamoDB / Cassandra","Key-value stores with millisecond lookups.","Online features, per-user state, serving APIs.","Analytics and scans."],
+["Serve","Feature store","Manages ML features for training (offline) and serving (online) with one definition.","Real-time ML with many features and models.","One simple model with a couple of features."],
+["Govern","Catalog (Unity Catalog / Purview / DataHub)","Find data, owners, lineage and access policies in one place.","More than a handful of teams and tables.","Never skip it at scale; start lightweight when small."],
+["Govern","dbt tests / Great Expectations / Soda","Automated data quality checks.","Any pipeline whose output someone trusts.","Never skip; scale the depth to how critical the data is."]];
+
+/* ================= STATE ================= */
+let UI={tab:"framework",fw:0,sc:null,step:0,tc:"All",calc:{dau:5000000,epu:50,size:1000,peak:5,ret:365,comp:6}};
+const SS={};
+function ss(){return SS[UI.sc]||(SS[UI.sc]={q:[],ev:{},er:{},sel:[],dr:{},cb:{},err:""});}
+const scn=()=>SCN.find(s=>s.id===UI.sc);
+
+/* ================= RENDER ================= */
+function R(){const T=[["framework","ti-hierarchy-2","Framework"],["sim","ti-player-play","Simulator"],["tools","ti-tool","Toolbox"],["numbers","ti-calculator","Numbers"]];
+$("tabs").innerHTML=T.map(([k,i,l])=>`<button class="${UI.tab===k?"on":""}" onclick="UI.tab='${k}';R()"><i class="ti ${i}" aria-hidden="true"></i>${l}</button>`).join("");
+$("view").innerHTML=UI.tab==="framework"?fwUI():UI.tab==="sim"?(UI.sc?simUI():pickUI()):UI.tab==="tools"?toolUI():numUI();}
+
+function fwUI(){const cx=340,cy=200,Rr=150,C=[["#7F77DD","#534AB7"],["#1D9E75","#0F6E56"],["#D85A30","#993C1D"],["#D4537E","#993556"],["#BA7517","#854F0B"],["#378ADD","#185FA5"]];
+let s=`<svg width="100%" viewBox="0 0 680 410" role="img" aria-label="The six steps of a system design interview">`;
+const P=FW.map((f,i)=>{const a=-Math.PI/2+i*2*Math.PI/FW.length;return [cx+Rr*Math.cos(a),cy+Rr*Math.sin(a)];});
+P.forEach(([x,y],i)=>{const [x2,y2]=P[(i+1)%P.length];s+=`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="var(--borders)" stroke-width="0.8" stroke-dasharray="4 4"/>`;});
+s+=`<circle cx="${cx}" cy="${cy}" r="42" fill="#888780" opacity=".9"/><text x="${cx}" y="${cy-6}" text-anchor="middle" style="font-size:13px;fill:#fff;font-weight:500">45-minute</text><text x="${cx}" y="${cy+12}" text-anchor="middle" style="font-size:13px;fill:#fff;font-weight:500">interview</text>`;
+FW.forEach((f,i)=>{const [x,y]=P[i];s+=`<g class="nd" onclick="UI.fw=${i};R()"><circle cx="${x}" cy="${y}" r="${UI.fw===i?28:24}" fill="${C[i][0]}" stroke="${C[i][1]}" stroke-width="${UI.fw===i?3:0.8}"/><text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="central" style="font-size:15px;fill:#fff;font-weight:500">${i+1}</text><text x="${x}" y="${y+44}" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text)">${f.n}</text><text x="${x}" y="${y+60}" text-anchor="middle" style="font-size:12px;fill:var(--text2)">${f.t}</text></g>`;});
+s+="</svg>";const f=FW[UI.fw];
+return `<div class="hint">Every system design interview follows this loop. Click a step.</div>${s}
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span class="big">${UI.fw+1}. ${f.n}</span><span class="pill">${f.t}</span></div>
+<div class="note">${f.what}</div>
+<div class="grid2" style="margin-top:10px"><div><div style="font-weight:500;color:var(--ok);font-size:14px"><i class="ti ti-circle-check" aria-hidden="true"></i> What earns points</div><ul class="s">${li(f.look)}</ul></div><div><div style="font-weight:500;color:var(--bad);font-size:14px"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Red flags</div><ul class="s">${li(f.red)}</ul></div></div>
+<div style="font-weight:500;font-size:14px;margin-top:12px"><i class="ti ti-microphone" aria-hidden="true"></i> Say it like this</div>${f.say.map(x=>`<div class="callout" style="margin-top:6px">${x}</div>`).join("")}
+<div class="row" style="margin-top:14px"><button ${UI.fw===0?"disabled":""} onclick="UI.fw--;R()">Previous step</button><button ${UI.fw===FW.length-1?"disabled":""} onclick="UI.fw++;R()">Next step</button><button class="on" onclick="UI.tab='sim';R()"><i class="ti ti-player-play" aria-hidden="true"></i> Practice in the simulator</button></div></div>`;}
+
+function pickUI(){return `<div class="hint">Pick a mock interview. Each takes about 15 to 20 minutes to play through.</div>
+<div class="grid2" style="margin-top:10px">${SCN.map(s=>`<div class="card scn" onclick="UI.sc='${s.id}';UI.step=0;R()"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:500;font-size:16px">${s.title}</span><span class="pill">${s.lvl}</span></div><div class="hint" style="margin-top:4px">${s.co}</div><div class="note">${s.prompt}</div><div style="margin-top:8px">${s.focus.map(x=>`<span class="pill">${x}</span>`).join("")}</div>${BEST[s.id]!==undefined?`<div class="hint" style="margin-top:8px">Best score: ${BEST[s.id]}%</div>`:""}</div>`).join("")}</div>`;}
+
+const STEPS=["Clarify","Estimate","Architect","Break it","Defend","Scorecard"];
+function simUI(){const s=scn();
+return `<div class="row" style="margin-top:0"><button onclick="UI.sc=null;R()"><i class="ti ti-arrow-left" aria-hidden="true"></i> All scenarios</button><span style="font-weight:500">${s.title}</span><span class="hint">${s.co}</span></div>
+<div class="steps">${STEPS.map((n,i)=>`<button class="${UI.step===i?"on":""} ${done(i)?"done":""}" onclick="UI.step=${i};R()">${i+1}. ${n}</button>`).join("")}</div>
+${[clarUI,estUI,archUI,drillUI,defUI,scoreUI][UI.step](s)}`;}
+function done(i){const s=scn(),S=ss();return [S.q.length>=s.need,Object.keys(S.er).length===s.eq.length,S.sel.filter(x=>x!==undefined).length===s.layers.length,Object.keys(S.dr).length===s.dr.length,Object.keys(S.cb).length===s.cb.length,false][i];}
+const next=(l)=>`<div class="row" style="margin-top:16px;justify-content:flex-end">${UI.step>0?`<button onclick="UI.step--;R()">Back</button>`:""}<button class="on" onclick="UI.step++;R()">${l||"Next step"} <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>`;
+
+function clarUI(s){const S=ss(),left=s.need-S.q.length;
+return `<div class="bub i"><span class="who">Interviewer</span>${s.prompt} Where would you like to start?</div>
+${S.q.map(i=>`<div class="bub y"><span class="who">You</span>${s.cq[i][0]}</div><div class="bub i" style="${s.cq[i][1]?"":"border:0.5px solid var(--warnb)"}"><span class="who">Interviewer</span>${s.cq[i][2]}</div>`).join("")}
+<div class="card" style="margin-top:14px"><div style="font-weight:500">${left>0?`Ask a question (${left} left)`:"You've used your questions."}</div><div class="hint">Good questions reveal requirements. Weak ones waste interview time.</div>
+<div>${s.cq.map((q,i)=>S.q.includes(i)?"":`<button class="chip" ${left<=0?"disabled":""} onclick="ss().q.push(${i});R()">${q[0]}</button>`).join("")}</div></div>
+${S.q.some(i=>s.cq[i][1])?`<div class="card" style="margin-top:12px"><div style="font-weight:500"><i class="ti ti-clipboard-list" aria-hidden="true"></i> Requirements you've written down</div><ul class="s">${li(S.q.filter(i=>s.cq[i][1]).map(i=>s.cq[i][2]))}</ul></div>`:""}
+${next("Go to estimation")}`;}
+
+function chkEst(i){const s=scn(),S=ss(),v=S.ev[i];if(v===undefined||v===""||isNaN(+v)){$("ee"+i).textContent="Enter a number first";return;}S.er[i]=Math.abs(+v-s.eq[i][1])<=Math.abs(s.eq[i][1])*0.15;R();}
+function estUI(s){const S=ss();const all=Object.keys(S.er).length===s.eq.length;
+return `<div class="bub i"><span class="who">Interviewer</span>Good. Let's size it. Here's what we know: ${s.facts}</div>
+<div class="card" style="margin-top:12px">${s.eq.map((e,i)=>`<div style="border-bottom:0.5px solid var(--border);padding:10px 0"><div style="font-weight:500;font-size:14px">${e[0]} <span class="hint">(${e[2]})</span></div>
+<div class="row" style="margin:6px 0 0"><input type="number" step="any" value="${S.ev[i]??""}" oninput="ss().ev[${i}]=this.value;$('ee${i}').textContent=''"><button onclick="chkEst(${i})">Check</button>${S.er[i]!==undefined?`<span style="color:${S.er[i]?"var(--ok)":"var(--bad)"}">${S.er[i]?"Within range.":"Not quite."} ${e[3]}</span>`:""}</div><div id="ee${i}" class="err"></div></div>`).join("")}
+<div class="hint" style="margin-top:8px">Answers within 15% count. Round numbers are fine: interviewers want the order of magnitude.</div></div>
+${all?`<div class="bub i"><span class="who">Interviewer</span>So what do those numbers tell you?</div><div class="callout" style="margin-top:8px"><span style="font-weight:500">Senior answer:</span> ${s.insight}</div>`:""}
+${next("Go to architecture")}`;}
+
+function meters(s){const S=ss(),sel=s.layers.map((L,i)=>S.sel[i]!==undefined?L[1][S.sel[i]]:null),picked=sel.filter(Boolean);
+const cost=picked.reduce((a,o)=>a+o.c,0),cx=picked.length?picked.reduce((a,o)=>a+o.x,0)/picked.length:0,rel=picked.length?Math.min(...picked.map(o=>o.r)):0;
+const chk=picked.length===s.layers.length?s.checks(sel):null;
+return `<div class="grid4" style="margin-top:12px"><div class="meter"><div class="hint">Cost per month</div><div class="v">${s.id==="migrate"?"n/a":"$"+cost.toLocaleString()}</div><div class="hint">illustrative</div></div><div class="meter"><div class="hint">Complexity</div><div class="v">${cx?cx.toFixed(1):"-"} / 5</div><div class="hint">average</div></div><div class="meter"><div class="hint">Reliability</div><div class="v">${rel||"-"} / 5</div><div class="hint">weakest link</div></div><div class="meter"><div class="hint">Requirements met</div><div class="v">${chk?chk.filter(c=>c[1]).length+" / "+chk.length:"-"}</div><div class="hint">${chk?"":"finish all layers"}</div></div></div>
+${chk?`<div class="card" style="margin-top:10px">${chk.map(c=>`<div style="font-size:14px;color:${c[1]?"var(--ok)":"var(--bad)"}"><i class="ti ti-${c[1]?"circle-check":"circle-x"}" aria-hidden="true"></i> ${c[0]}</div>`).join("")}</div>`:""}`;}
+function flow(s,sel,label){return `<div class="hint" style="margin-top:12px">${label}</div><div class="flow">${s.layers.map((L,i)=>{const o=sel[i];const cls=!o?"":o.f==="bad"?"BAD":o.f==="ok"?"WARN":"OK";return `<div class="node ${cls}"><span class="l">${L[0]}</span>${o?o.n:"?"}</div>${i<s.layers.length-1?'<div class="arrow"><i class="ti ti-arrow-right" aria-hidden="true"></i></div>':""}`;}).join("")}</div>`;}
+function archUI(s){const S=ss(),sel=s.layers.map((L,i)=>S.sel[i]!==undefined?L[1][S.sel[i]]:null);
+return `<div class="bub i"><span class="who">Interviewer</span>Walk me through your architecture, one layer at a time.</div>
+${flow(s,sel,"Your design so far")}${meters(s)}
+${s.layers.map((L,i)=>`<div class="card" style="margin-top:12px"><div style="font-weight:500">${i+1}. ${L[0]}</div>${L[1].map((o,j)=>{const on=S.sel[i]===j;const cls=on?(o.f==="bad"?"BAD":o.f==="ok"?"WARN":"OK"):"";return `<button class="opt ${cls}" onclick="ss().sel[${i}]=${j};ss().err='';R()">${o.n}${on?`<div style="font-size:13px;margin-top:4px">${o.f==="best"?"Strong choice.":o.f==="good"?"Valid alternative.":o.f==="ok"?"Works, with a real drawback.":"Weak choice."} ${o.w}</div>`:""}</button>`;}).join("")}</div>`).join("")}
+${S.err?`<div class="err">${S.err}</div>`:""}
+<div class="row" style="margin-top:16px;justify-content:flex-end"><button onclick="UI.step--;R()">Back</button><button class="on" onclick="if(ss().sel.filter(x=>x!==undefined).length<${s.layers.length}){ss().err='Choose a component for every layer first';R();}else{UI.step++;R();}">The interviewer starts breaking it <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>`;}
+
+function mcqBlock(list,key,lead){const S=ss();return list.map((d,i)=>{const a=S[key][i];return `<div class="card" style="margin-top:12px"><div class="bub i" style="margin-top:0;max-width:100%"><span class="who">Interviewer</span>${lead} ${d[0]}</div>${d[1].map((o,j)=>`<button class="opt ${a===undefined?"":j===d[2]?"OK":a===j?"BAD":""}" ${a!==undefined?"disabled":""} onclick="ss().${key}[${i}]=${j};R()">${o}</button>`).join("")}${a!==undefined?`<div class="note">${a===d[2]?"Correct.":"Not the strongest answer."} ${d[3]}</div>`:""}</div>`;}).join("");}
+function drillUI(s){return `<div class="hint">Senior candidates raise failure modes themselves. Pick the best response to each.</div>${mcqBlock(s.dr,"dr","What happens when:")}${next("Face the curveballs")}`;}
+function defUI(s){return `<div class="hint">The interviewer changes the requirements. Adjust the design; don't start over.</div>${mcqBlock(s.cb,"cb","New requirement:")}${next("See my scorecard")}`;}
+
+function scoreUI(s){const S=ss();const good=S.q.filter(i=>s.cq[i][1]).length,bad=S.q.length-good;
+const cl=Math.min(1,good/s.need),es=s.eq.filter((e,i)=>S.er[i]).length/s.eq.length;
+const sel=s.layers.map((L,i)=>S.sel[i]!==undefined?L[1][S.sel[i]]:null),full=sel.every(Boolean);
+const pts=sel.reduce((a,o)=>a+(o?({best:2,good:2,ok:1,bad:0})[o.f]:0),0)/(2*s.layers.length);
+const chk=full?s.checks(sel):[],ck=chk.length?chk.filter(c=>c[1]).length/chk.length:0,ar=(pts+ck)/2;
+const dr=s.dr.filter((d,i)=>S.dr[i]===d[2]).length/s.dr.length,cb=s.cb.filter((d,i)=>S.cb[i]===d[2]).length/s.cb.length;
+const tot=Math.round(cl*15+es*15+ar*35+dr*20+cb*15);if(BEST[s.id]===undefined||tot>BEST[s.id]){BEST[s.id]=tot;saveBest();}
+const v=tot>=85?["Strong hire","var(--ok)"]:tot>=70?["Hire","var(--ok)"]:tot>=55?["Lean hire","var(--warn)"]:["Not yet","var(--bad)"];
+const tips=[];if(bad)tips.push("You asked "+bad+" weak question"+(bad>1?"s":"")+". Lead with users, freshness, scale and correctness.");if(es<1)tips.push("Practice back-of-envelope math: 86,400 seconds a day, and always apply a peak factor.");if(full&&ck<1)tips.push("Your design missed "+chk.filter(c=>!c[1]).map(c=>c[0].toLowerCase()).join(", ")+". Check every choice against the written requirements.");if(dr<1)tips.push("Review failure handling: idempotency, checkpoints, replay, late data.");if(cb<1)tips.push("On curveballs, change the smallest part of the design and name the trade-off.");if(!tips.length)tips.push("Excellent. Now practice saying the pitch below out loud in under 2 minutes.");
+const rec=s.layers.map(L=>L[1].find(o=>o.f==="best"));
+const bar=(l,v,w)=>`<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px"><span style="width:90px">${l}</span><div style="flex:1;height:10px;background:var(--neutral);border-radius:5px;overflow:hidden"><div style="width:${v*100}%;height:100%;background:${v>=.75?"#639922":v>=.5?"#BA7517":"#E24B4A"}"></div></div><span style="width:70px;text-align:right">${Math.round(v*w)} / ${w}</span></div>`;
+return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><div class="hint">Overall</div><div style="font-size:34px;font-weight:500">${tot}%</div></div><div style="font-size:24px;font-weight:500;color:${v[1]}">${v[0]}</div></div>
+${bar("Clarify",cl,15)}${bar("Estimate",es,15)}${bar("Architecture",ar,35)}${bar("Failures",dr,20)}${bar("Trade-offs",cb,15)}</div>
+<div class="card" style="margin-top:12px"><div style="font-weight:500"><i class="ti ti-bulb" aria-hidden="true"></i> Feedback</div><ul class="s">${li(tips)}</ul></div>
+${flow(s,sel,"Your design")}${flow(s,rec,"A strong design")}
+<div class="card" style="margin-top:12px"><div style="font-weight:500"><i class="ti ti-microphone" aria-hidden="true"></i> Model 2-minute pitch</div><ol class="s">${li(s.pitch)}</ol></div>
+<div class="row" style="margin-top:16px"><button onclick="delete SS['${s.id}'];UI.step=0;R()"><i class="ti ti-refresh" aria-hidden="true"></i> Retry this interview</button><button class="on" onclick="UI.sc=null;R()">Try another scenario</button></div>`;}
+
+function toolUI(){const cats=["All",...new Set(TOOLS.map(t=>t[0]))];const list=TOOLS.filter(t=>UI.tc==="All"||t[0]===UI.tc);
+return `<div class="row" style="margin-top:0">${cats.map(c=>`<button class="${UI.tc===c?"on":""}" onclick="UI.tc='${c}';R()">${c}</button>`).join("")}</div>
+<div class="grid2">${list.map(t=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:500">${t[1]}</span><span class="pill">${t[0]}</span></div><div class="note" style="margin-top:4px">${t[2]}</div><div class="note"><span style="color:var(--ok);font-weight:500">Use when:</span> ${t[3]}</div><div class="note" style="margin-top:4px"><span style="color:var(--bad);font-weight:500">Avoid when:</span> ${t[4]}</div></div>`).join("")}</div>
+<div class="callout" style="margin-top:14px">Interview rule: never name a tool without the requirement it serves. "Kafka, because we need replay and ordering per card" beats "Kafka, because it's standard".</div>`;}
+
+function numUI(){const c=UI.calc,ev=c.dau*c.epu,avg=ev/86400,pk=avg*c.peak,gb=ev*c.size/1e9,pkmb=pk*c.size/1e6,tb=gb*c.ret/c.comp/1000,cost=tb*23;
+const f=n=>n>=1e9?(n/1e9).toFixed(1)+" billion":n>=1e6?(n/1e6).toFixed(1)+" million":n>=1e3?Math.round(n).toLocaleString():n.toFixed(1);
+const inp=(k,l,st)=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:13px">${l}<input type="number" step="${st||1}" value="${c[k]}" oninput="UI.calc.${k}=Math.max(+this.value||0,0.0001);document.getElementById('calcout').innerHTML=calcOut()"></label>`;
+return `<div class="card"><div style="font-weight:500"><i class="ti ti-calculator" aria-hidden="true"></i> Back-of-envelope calculator</div>
+<div class="grid4" style="margin-top:10px">${inp("dau","Daily active users")}${inp("epu","Events per user per day")}${inp("size","Bytes per event")}${inp("peak","Peak factor (x average)",0.5)}${inp("ret","Retention (days)")}${inp("comp","Compression ratio",0.5)}</div>
+<div id="calcout">${calcOut()}</div></div>
+<div class="card" style="margin-top:12px"><div style="font-weight:500">Numbers worth memorizing (planning estimates, not guarantees)</div>
+<table class="t" style="margin-top:8px">
+<tr><td>Seconds in a day</td><td>86,400, call it about 100,000</td></tr>
+<tr><td>1 million events per day</td><td>about 12 per second</td></tr>
+<tr><td>1 billion events per day</td><td>about 11,600 per second</td></tr>
+<tr><td>Peak vs average</td><td>usually 2x to 10x; always ask</td></tr>
+<tr><td>1 million × 1 KB</td><td>1 GB</td></tr>
+<tr><td>Parquet or ORC vs raw JSON</td><td>often 5x to 10x smaller</td></tr>
+<tr><td>Object storage (standard tier)</td><td>roughly $20 to $25 per TB per month</td></tr>
+<tr><td>1 Gbps network link</td><td>about 125 MB/s, at most about 10 TB a day</td></tr>
+<tr><td>Kafka replication</td><td>usually 3 copies; disk = data × 3</td></tr>
+<tr><td>Latency tiers</td><td>batch: hours · micro-batch: minutes · streaming: seconds · online serving: milliseconds</td></tr>
+<tr><td>Healthy file or partition size</td><td>roughly 100 MB to 1 GB</td></tr></table></div>`;}
+function calcOut(){const c=UI.calc,ev=c.dau*c.epu,avg=ev/86400,pk=avg*c.peak,gb=ev*c.size/1e9,pkmb=pk*c.size/1e6,tb=gb*c.ret/c.comp/1000,cost=tb*23;
+const f=n=>n>=1e9?(n/1e9).toFixed(1)+" billion":n>=1e6?(n/1e6).toFixed(1)+" million":n>=1e3?Math.round(n).toLocaleString():n.toFixed(1);
+const verdict=pk<1000?"Small: a single managed stream or even micro-batch handles this. Focus on correctness and simplicity.":pk<50000?"Medium: a streaming platform with a handful of partitions; design for replay and idempotency.":"Large: partition counts, file layout, compaction and cost controls become first-class design topics.";
+return `<div class="grid4" style="margin-top:12px"><div class="meter"><div class="hint">Events per day</div><div class="v">${f(ev)}</div></div><div class="meter"><div class="hint">Average per second</div><div class="v">${f(avg)}</div></div><div class="meter"><div class="hint">Peak per second</div><div class="v">${f(pk)}</div></div><div class="meter"><div class="hint">Peak ingest</div><div class="v">${pkmb.toFixed(1)} MB/s</div></div><div class="meter"><div class="hint">Raw per day</div><div class="v">${gb>=1000?(gb/1000).toFixed(1)+" TB":gb.toFixed(1)+" GB"}</div></div><div class="meter"><div class="hint">Stored (compressed)</div><div class="v">${tb>=1?tb.toFixed(1)+" TB":(tb*1000).toFixed(0)+" GB"}</div></div><div class="meter"><div class="hint">Storage cost</div><div class="v">$${cost.toFixed(0)}/mo</div><div class="hint">at about $23/TB</div></div></div>
+<div class="callout" style="margin-top:10px">${verdict}</div>`;}
+
+R();
+</script>
+</body>
+</html></template>
 </body>
 </html>
