@@ -1221,18 +1221,23 @@ function route(){let id="";try{id=decodeURIComponent(location.hash.slice(1))}cat
 window.addEventListener("popstate",route);window.addEventListener("hashchange",route);
 function crumbs(){const parts=[TREE.id,...path];return parts.map((p,i)=>i<parts.length-1?`<button onclick="${i===0?"home()":`go('${jq(p)}')`}">${p}</button><span>/</span>`:`<span style="color:var(--text-primary)">${p}</span>`).join("");}
 const COL=[["#888780","#5F5E5A"],["#7F77DD","#534AB7"],["#D85A30","#993C1D"],["#1D9E75","#0F6E56"]];
-function graphUI(node){const kids=node.kids,cx=340,cy=225,R0=kids.length>7?185:kids.length>5?170:kids.length>4?160:145;
-let s=`<svg width="100%" viewBox="0 0 680 450" role="img" aria-label="Knowledge graph for ${node.id}">`;
-const pos=kids.map((k,i)=>{const a=-Math.PI/2+i*2*Math.PI/kids.length;return [cx+R0*Math.cos(a),cy+R0*Math.sin(a)];});
-pos.forEach(([x,y])=>s+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--border-strong)" stroke-width="0.8"/>`);
-s+=`<circle cx="${cx}" cy="${cy}" r="32" fill="${node.depth===0?COL[0][0]:node.depth===1?COL[1][0]:COL[2][0]}" stroke="${node.depth===0?COL[0][1]:node.depth===1?COL[1][1]:COL[2][1]}" stroke-width="0.8" opacity=".9"/><text x="${cx}" y="${cy+50}" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">${node.id}</text>`;
-kids.forEach((k,i)=>{const [x,y]=pos[i];const c=k.kids?(k.depth===1?COL[1]:COL[2]):COL[3];
+function graphUI(node){const kids=node.kids,n=kids.length,many=n>6;
+const W=680,cx=W/2,rx=many?255:(n>4?185:160),ry=many?170:(n>4?150:135),cy=ry+60,H=cy+ry+85;
+const start=-Math.PI/2,step=2*Math.PI/n,halo="paint-order:stroke;stroke:var(--page);stroke-width:4px;stroke-linejoin:round";
+let s=`<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Knowledge graph for ${node.id}">`;
+const pos=kids.map((k,i)=>{const a=start+i*step;return [cx+rx*Math.cos(a),cy+ry*Math.sin(a)];});
+pos.forEach(([x,y],i)=>{const r=kids[i].kids?21:17,dx=x-cx,dy=y-cy,L=Math.hypot(dx,dy)||1;
+s+=`<line x1="${cx+dx/L*34}" y1="${cy+dy/L*34}" x2="${x-dx/L*(r+2)}" y2="${y-dy/L*(r+2)}" stroke="var(--border-strong)" stroke-width="0.8"/>`;});
+s+=`<circle cx="${cx}" cy="${cy}" r="32" fill="${node.depth===0?COL[0][0]:node.depth===1?COL[1][0]:COL[2][0]}" stroke="${node.depth===0?COL[0][1]:node.depth===1?COL[1][1]:COL[2][1]}" stroke-width="0.8" opacity=".9"/><text x="${cx}" y="${cy+52}" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary);${halo}">${node.id}</text>`;
+kids.forEach((k,i)=>{const [x,y]=pos[i];const c=k.kids?(k.depth===1?COL[1]:COL[2]):COL[3],r=k.kids?21:17;
 const lv=leaves(k),done=lv.filter(id=>LR[id]).length;
-let sub=k.kids?`${k.d}`:(learnable(k)&&LR[k.id]?"learned":k.type==="cmp"?"side by side":k.type==="scn"?"apply it":k.type==="quiz"?"test yourself":"");
-const prog=k.kids&&lv.length?` (${done}/${lv.length})`:"";const gid=jq(k.id);
-s+=`<g class="nd" tabindex="0" role="button" aria-label="${k.id}${sub||prog?": "+sub+prog:""}" onclick="go('${gid}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('${gid}')}"><circle cx="${x}" cy="${y}" r="${k.kids?21:17}" fill="${c[0]}" stroke="${c[1]}" stroke-width="0.8" opacity="${learnable(k)&&LR[k.id]?1:.85}"/>${learnable(k)&&LR[k.id]?`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" style="font-size:14px;fill:#fff">✓</text>`:""}
-<text x="${x}" y="${y+(k.kids?37:33)}" text-anchor="middle" style="font-size:13px;font-weight:500;fill:var(--text-primary)">${k.id}</text>
-${sub||prog?`<text x="${x}" y="${y+(k.kids?53:49)}" text-anchor="middle" style="font-size:12px;fill:var(--text-secondary)">${sub}${prog}</text>`:""}</g>`;});
+const sub=k.kids?k.d:(learnable(k)&&LR[k.id]?"learned":k.type==="cmp"?"side by side":k.type==="scn"?"apply it":k.type==="quiz"?"test yourself":"");
+const prog=k.kids&&lv.length?`${done} of ${lv.length} learned`:"";const gid=jq(k.id);
+let ty=y+r+17;
+s+=`<g class="nd" tabindex="0" role="button" aria-label="${k.id}${sub?": "+sub:""}${prog?", "+prog:""}" onclick="go('${gid}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('${gid}')}"><circle cx="${x}" cy="${y}" r="${r}" fill="${c[0]}" stroke="${c[1]}" stroke-width="0.8" opacity="${learnable(k)&&LR[k.id]?1:.9}"/>${learnable(k)&&LR[k.id]?`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" style="font-size:14px;fill:#fff">✓</text>`:""}
+<text x="${x}" y="${ty}" text-anchor="middle" style="font-size:13px;font-weight:500;fill:var(--text-primary);${halo}">${k.id}</text>
+${sub?`<text x="${x}" y="${ty+=16}" text-anchor="middle" style="font-size:12px;fill:var(--text-secondary);${halo}">${sub}</text>`:""}
+${prog?`<text x="${x}" y="${ty+=15}" text-anchor="middle" style="font-size:11px;fill:var(--text-muted);${halo}">${prog}</text>`:""}</g>`;});
 s+="</svg>";
 const list=`<div class="klist">${kids.map(k=>{const lv=leaves(k),done=lv.filter(id=>LR[id]).length;const sub=k.kids?k.d+(lv.length?` (${done}/${lv.length})`:""):(learnable(k)&&LR[k.id]?"learned":"");return `<button onclick="go('${jq(k.id)}')"><span style="font-weight:500;color:var(--text-primary);font-size:14px;text-align:left">${learnable(k)&&LR[k.id]?"✓ ":""}${k.id}</span><span>${sub}</span></button>`;}).join("")}</div>`;
 return `<div class="kgraph">${s}</div>${list}`;}
