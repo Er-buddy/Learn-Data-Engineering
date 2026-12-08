@@ -87,11 +87,18 @@ tr.gone td{color:var(--text-muted);text-decoration:line-through}tr.dup td{backgr
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal button{font-size:13px;padding:8px 0}
 .g0{background:#CECBF6;color:#3C3489}.g1{background:#9FE1CB;color:#085041}.g2{background:#F5C4B3;color:#712B13}.g3{background:#FAC775;color:#633806}
 @media (prefers-color-scheme:dark){.pill{background:#0f3a2e;color:#9FE1CB}.kA,.g0{background:#2e2a5c;color:#CECBF6}.kB,.g1{background:#0f3a2e;color:#9FE1CB}.kC,.g2{background:#4a2216;color:#F5C4B3}.g3{background:#4a3208;color:#FAC775}.tk{background:#1D6E55;border-color:#9FE1CB}}
+.hitog[aria-pressed="true"]{background:var(--bg-warning);color:var(--text-warning);border-color:var(--border-warning)}
+.hi-line{margin:10px 0;padding:8px 12px;border-left:3px solid var(--border-warning);border-radius:0 8px 8px 0;background:var(--bg-warning);color:var(--text-primary);font-size:14.5px;line-height:1.55;animation:hiIn .2s ease}
+.hi-line i{color:var(--text-warning);margin-right:4px}
+@keyframes hiIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.hi-line{animation:none}}
+.hi-line{margin:10px 0;padding:8px 12px;border-left:3px solid var(--warnb);border-radius:0 8px 8px 0;background:var(--warnbg);color:var(--text);font-size:14.5px;line-height:1.55}
+.hi-line i{color:var(--warn);margin-right:4px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><h1>Data engineering knowledge graph</h1><span class="prog" id="prog"></span></div>
+  <div class="top"><h1>Data engineering knowledge graph</h1><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button id="hitog" class="hitog" aria-pressed="false" title="Show fun Hinglish explanations" onclick="toggleHi()">Hinglish off</button><span class="prog" id="prog"></span></div></div>
   <div class="search"><input type="search" id="q" placeholder="Search any topic: CDC, SCD, shuffle, window functions..." oninput="srch(this.value)" autocomplete="off"><div class="res" id="res" style="display:none"></div></div>
   <div class="bc" id="bc"></div>
   <div id="view" tabindex="-1"></div>
@@ -105,6 +112,79 @@ const li=a=>a.map(x=>`<li>${x}</li>`).join("");
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 let LR={};try{LR=JSON.parse(localStorage.getItem("de-kb-learned")||"{}")}catch(e){LR={}}
 function saveLR(){try{localStorage.setItem("de-kb-learned",JSON.stringify(LR))}catch(e){}}
+/* ---------- Hinglish mode ---------- */
+let HION=false;try{HION=localStorage.getItem("de-kb-hi")==="1"}catch(e){}
+const HI={
+"Batch":"Dhobi din bhar kapde jama karta hai, raat ko ek saath dhota hai — batch: sasta, simple, par data ghanton purana.",
+"Streaming":"Nal khola, paani turant — streaming: har event aate hi process, par late aur duplicate events ka sardard saath aata hai.",
+"Micro-batch":"Har 5 minute mein nikalne wali shared auto — na raat bhar ka intezaar, na har sawari ke liye alag gaadi.",
+"ETL":"Sabzi dho-kaat ke fridge mein rakho — ETL: pehle safai, phir store, kachra andar aata hi nahi.",
+"ELT":"Saara saamaan pehle fridge mein thoonso, khaana baad mein banao — ELT: raw pehle load, transform warehouse ke andar.",
+"Reverse ETL":"Kitchen ka bana khaana table tak pahunchao — warehouse ka data wapas CRM mein, jahan sales team baithi hai.",
+"Lambda":"Subah ka akhbaar + live news channel — batch sahi, stream tez, par ek hi logic do baar likhna padta hai.",
+"Kappa":"Sirf ek recording, purana dekhna ho to rewind — Kappa: ek hi stream, history chahiye to log replay karo.",
+"Medallion":"Kachcha sona → saaf sona → gehna — Bronze raw, Silver saaf, Gold business-ready, har layer dobara ban sakti hai.",
+"CDC":"Poora godown dobara ginne ki jagah roz ki parchi padho — CDC har insert, update aur delete pakad leta hai.",
+"Incremental load":"Phone backup mein sirf nayi photos jaati hain — incremental: bas naye rows, par delete hui photo ka pata nahi chalta.",
+"Full load":"Ek typo ke liye poori kitaab dobara chhaapo — chhoti table pe perfect, badi table pe barbaadi.",
+"Replication":"Bina kuch badle Xerox — Fivetran, Airbyte data jaisa hai waisa utaar dete hain, safai baad mein.",
+"Analytics / BI":"Stadium ka scoreboard jis pe sab bharosa karte hain — ek metric, ek definition, har dashboard pe same number.",
+"ML pipeline":"Data → features → model → deploy wali factory line — training aur live mein feature ek hi tarah bane, warna gadbad.",
+"Event-driven":"Doorbell baje tabhi darwaaza kholo — event aaya to kaam, warna machine so rahi aur bill zero.",
+"Data integration":"Do office jo alag bhasha bolte hain, beech mein translator — CRM aur ERP ko ek hi customer pe agree karwana.",
+"Cloud-native":"Gaadi kharidne ki jagah cab book karo — jitna chalao utna bharo, bas bill aur lock-in pe nazar rakho.",
+"On-premise":"Apna ghar: marzi poori, par chhat tapke to khud theek karo — full control, full maintenance.",
+"Hybrid":"Gehne ghar ki tijori mein, furniture kiraaye ke godown mein — sensitive data on-prem, baaki cloud pe.",
+"Fact vs dimension":"Scorecard mein runs fact, batsman aur stadium dimension — jo jod sako fact, jiske saath 'per' bolo dimension.",
+"Star vs snowflake":"Star: ek bada almirah, sab ek jagah. Snowflake: labelled dabbe — star mein join kam, snowflake mein duplicate kam.",
+"SCD types":"Customer ne sheher badla: Type 1 bhool gaya, Type 2 ne poori diary rakhi, Type 3 ko bas pichla pata yaad.",
+"Data Vault":"Data ka Lego — hub = ID, link = rishta, satellite = details; naya source aaya to bas naya piece chipkao.",
+"Row vs column":"Row = har student ki poori file; column = sabke marks ek register mein — average chahiye to column jeetega.",
+"Partitioning":"March ki file chahiye to sirf March ka folder kholo — baaki almari chhuni hi nahi padti.",
+"Clustering":"Folder ke andar files A-to-Z lagao — har file pe 'A se D' ka label, engine bekaar files kholta hi nahi.",
+"Delta, Iceberg, Hudi":"Plain Parquet = pen se likhi copy, undo nahi; Delta/Iceberg/Hudi = saath mein logbook, undo aur time travel dono.",
+"Airflow DAG":"Cake bake hone se pehle icing nahi — kaunsa kaam kiske baad, fail hua to retry, file ka wait sensor karega.",
+"Idempotency":"Lift ka button 5 baar dabao, lift ek hi aayegi — load kitni baar bhi chalao, result same rehna chahiye.",
+"Data quality tests":"Result chhapne se pehle teacher copy check karti hai — test fail to pipeline ruk, ganda data dashboard tak nahi.",
+"Data contracts":"Producer aur consumer ka stamp paper — naya column chalega, rename ya type badla to CI wahin rok dega.",
+"Partitions":"100 copies 4 teachers mein baanto — 2 pile banaye to 2 teacher khaali, 4000 banaye to sab pile uthane mein busy.",
+"Shuffle":"Sports day pe har bachcha apne house ki table pe jaaye — same key wala data network pe chalke ikattha hota hai, mehnga padta hai.",
+"Broadcast join":"30 states ki chhoti list sabko Xerox kar do — badi table apni jagah se hilti hi nahi.",
+"Skew":"Ek teacher ko 700 copies, baaki ko 100 — sab usi ka wait karte; salting = uska pile 4 hisson mein baant do.",
+"Spark doctor":"Doctor andaza nahi lagata, report dekhta hai — Spark UI kholo, slow stage pakdo, phir dawa do.",
+"Spark architecture":"Restaurant: driver = head chef, cluster manager = staff dene wala, executors = cooks, cores = har cook ke haath.",
+"Jobs, stages, tasks":"Aalsi student homework tabhi karta hai jab teacher maange — transformations sirf plan, action aate hi kaam shuru.",
+"Catalyst and explain":"Smart planner pehle hi tay kar leta hai kaunse folder aur column chhodne hain — explain() se uska plan padho.",
+"Small files":"10,000 ek-line ki chitthiyan padho to saara time lifaafe kholne mein jaata hai — choti files jodo, badi banao.",
+"AQE":"Maps app traffic dekh ke raasta badal deta hai — AQE shuffle ke baad asli size dekh ke plan sudhaarta hai.",
+"Memory and OOM":"Executor ka flat: Spark ka kamra, tumhara kamra, bahar balcony (overhead) — koi bhi bhara to OOM; spill pehli chetavni hai.",
+"Caching":"Jo notes baar-baar chahiye unki Xerox rakh lo — ek baar ke kaam ki Xerox = paisa aur memory dono barbaad.",
+"UDFs vs built-ins":"Built-in = Spark ki apni bhasha; Python UDF = har shabd pe translator — kaam ho jaata hai, par dheere.",
+"Structured Streaming":"Watermark = teacher late bachchon ka kitna wait karegi; checkpoint = bookmark, crash ke baad wahin se shuru.",
+"Window functions":"Class ki rank list: har bachcha apni line pe, saath mein rank — GROUP BY sabko ek mein daba deta, window nahi.",
+"Top-N per group":"Poore school ke nahi, har class ke top 3 — pehle class ke andar rank do, phir top 3 chhaanto.",
+"Deduplication":"Register mein ek naam teen baar — copies ko 1, 2, 3 number do, sirf 1 rakho; RANK nahi, tie pe dono bach jaate.",
+"Running totals":"Bank passbook ka balance — har din ka amount pichle saare amount mein judta jaata hai.",
+"Period over period":"Is mahine ke marks vs pichle mahine — LAG peeche dekhta, LEAD aage; pehle mahine ka khaali hona normal hai.",
+"Gaps and islands":"Login streak ka jugaad: date minus row number — streak mein jawab same rehta, gap aate hi badal jaata.",
+"Sessionization":"30 minute chup rahe to agla click nayi visit — gap naapo, naye session pe 1 likho, 1 ka total = session number.",
+"Anti-join":"Jinhone kabhi homework nahi diya — NOT EXISTS lagao; NOT IN mein ek NULL aaya to poori list gayab.",
+"Pivot":"Lambi list 'subject, marks' ko report card banao — har subject ka apna column.",
+"Date spine":"Jis din kuch nahi bika wo din table mein hai hi nahi — pehle poora calendar bichhao, warna average jhootha.",
+"Pattern finder":"Sawaal ke shabd hi hint hain — 'lagataar' = islands, 'latest per' = dedup, 'kabhi nahi' = anti-join.",
+"Data catalog":"Library ka catalog — kaunsi table hai, malik kaun, bharosa kar sakte ya nahi; Slack pe poochna band.",
+"Data lineage":"Data ka khaandaan — number galat ho to upar dekho, kuch badalna ho to neeche dekho kaun rooth jaayega.",
+"Access control":"Ek hi school, alag chaabiyaan — sab same table kholte hain, par har koi sirf apne hisse ke rows aur columns dekhta hai.",
+"PII protection":"Photo mein chehra blur karo — kya hua dikhe, kaun tha nahi; sabse safe PII wo jo rakha hi nahi.",
+"Data observability":"Gaadi ki warning lights — late, kam, shape badla, ajeeb values; boss se pehle tumhe pata chalna chahiye.",
+"Compliance and retention":"Library ki kitaab time pe wapas, chupke se Xerox nahi — delete maanga to har table, backup aur purana version saaf.",
+"Ownership roles":"Principal niyam banata, class teacher roz dekhti, IT staff system chalata, bachche use karte — owner, steward, custodian, consumer.",
+"Governance platform":"Niyam kaagaz pe nahi, system mein — jahan sabse zyada dard hai wahin se shuru, phir dheere-dheere phailao."};
+const hiBox=id=>HION&&HI[id]?`<div class="hi-line"><i class="ti ti-mood-tongue" aria-hidden="true"></i> ${esc(HI[id])}</div>`:"";
+function hiBtn(){const b=document.getElementById("hitog");if(!b)return;b.setAttribute("aria-pressed",HION?"true":"false");b.innerHTML=`<i class="ti ti-language" aria-hidden="true"></i> Hinglish ${HION?"on":"off"}`;}
+function syncSimHi(){const f=document.getElementById("simframe");try{if(f&&f.contentWindow){f.contentWindow.HI_ON=HION;if(typeof f.contentWindow.R==="function")f.contentWindow.R();}}catch(e){}}
+function toggleHi(){HION=!HION;try{localStorage.setItem("de-kb-hi",HION?"1":"0")}catch(e){}R();syncSimHi();}
+
 /* Sliders: don't re-render while dragging (it would destroy the slider mid-drag); render on release */
 let DRAG=false,LBL=null;
 document.addEventListener("pointerdown",e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==="range"){DRAG=true;const l=t.nextElementSibling;LBL=l&&l.tagName==="SPAN"&&l.textContent.trim().startsWith(t.value)?l:null;}},true);
@@ -203,7 +283,7 @@ const SC=[
 
 function cardUI(n){const t=T[n];
 return `<div class="txt">${t.o}</div>
-<div class="txt" style="color:var(--text-secondary);margin-top:4px"><i class="ti ti-sparkles" aria-hidden="true"></i> ${t.an}</div>
+<div class="txt" style="color:var(--text-secondary);margin-top:4px"><i class="ti ti-sparkles" aria-hidden="true"></i> ${t.an}</div>${hiBox(n)}
 <div class="sec"><h3><i class="ti ti-bulb" aria-hidden="true"></i>Concept in 5 points</h3><ol>${li(t.p)}</ol></div>
 <div class="sec"><h3><i class="ti ti-code" aria-hidden="true"></i>Simple code</h3><pre>${esc(t.code)}</pre></div>
 <div class="sec grid2"><div><h3 style="color:var(--text-success)"><i class="ti ti-circle-check" aria-hidden="true"></i>Pros</h3><ul>${li(t.pros)}</ul></div><div><h3 style="color:var(--text-danger)"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Cons</h3><ul>${li(t.cons)}</ul></div></div>
@@ -1106,7 +1186,7 @@ function simFrame(){
     const f=document.getElementById("simframe"),src=document.getElementById("sim-src");
     if(!f||!src)return;
     const fit=()=>{try{const d=f.contentDocument;if(d&&d.body)f.style.height=Math.max(600,d.documentElement.scrollHeight+20)+"px";}catch(e){}};
-    f.onload=()=>{fit();try{new ResizeObserver(fit).observe(f.contentDocument.body);}catch(e){setInterval(fit,800);}};
+    f.onload=()=>{fit();syncSimHi();try{new ResizeObserver(fit).observe(f.contentDocument.body);}catch(e){setInterval(fit,800);}};
     f.srcdoc=src.innerHTML.replace('<script type="text/plain" id="simjs">','<script>');
   },0);
   return `<iframe id="simframe" title="System design simulator" style="width:100%;height:700px;border:0.5px solid var(--border);border-radius:12px;background:var(--surface-2)"></iframe>`;
@@ -1161,7 +1241,7 @@ function leafUI(n){const dom=path[0];const head=`<div class="lh"><div><div class
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="go('${jq(n.path[n.path.length-2])}')"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back</button>${learnable(n)?`<button style="${LR[n.id]?OK:""}" onclick="toggleLearned('${jq(n.id)}')"><i class="ti ti-${LR[n.id]?"check":"square"}" aria-hidden="true"></i> ${LR[n.id]?"Learned":"Mark as learned"}</button>`:""}</div></div>`;
 let body;
 if(n.type==="card")body=`<div class="card">${cardUI(n.id)}</div>`;
-else if(n.type==="lab"){const l=LAB[n.id];body=`<div class="card"><div class="eli"><i class="ti ti-mood-smile" aria-hidden="true"></i> ${l.e}</div>${l.u()}<div class="say"><span style="font-weight:500">Say this in an interview:</span> ${l.s}</div></div>`;}
+else if(n.type==="lab"){const l=LAB[n.id];body=`<div class="card"><div class="eli"><i class="ti ti-mood-smile" aria-hidden="true"></i> ${l.e}</div>${hiBox(n.id)}${l.u()}<div class="say"><span style="font-weight:500">Say this in an interview:</span> ${l.s}</div></div>`;}
 else if(n.type==="cmp")body=`<div class="card">${compareUI()}</div>`;
 else if(n.type==="scn")body=scenUI();
 else if(n.type==="sim")body=simFrame();
@@ -1169,7 +1249,7 @@ else body=quizUI();
 const sib=NODE[n.path[n.path.length-2]].kids,idx=sib.findIndex(k=>k.id===n.id),nx=sib[idx+1];
 return head+body+(nx?`<div class="row" style="justify-content:flex-end;margin-top:14px"><button onclick="go('${jq(nx.id)}')">Next: ${nx.id} <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>`:"");}
 const FOC="button,input,select,textarea,[tabindex]:not([tabindex='-1'])";
-function R(){if(DRAG)return;
+function R(){hiBtn();if(DRAG)return;
 const v=document.getElementById("view"),ae=document.activeElement;
 const fi=ae&&ae!==v&&v.contains(ae)?[...v.querySelectorAll(FOC)].indexOf(ae):-1;
 const n=NODE[curId()];
@@ -1179,7 +1259,7 @@ document.getElementById("prog").textContent=`${done} of ${all.length} topics lea
 v.innerHTML=n.kids?`<div class="hint">${n.depth===0?"Click a branch to open it. Every topic ends in a concept card or a hands-on lab.":"Click a node to go deeper."}</div>${graphUI(n)}`:leafUI(n);
 if(fi>=0){const el=v.querySelectorAll(FOC)[fi];if(el)try{el.focus({preventScroll:true})}catch(e){}}}
 function srch(v){const box=document.getElementById("res");v=v.trim().toLowerCase();if(!v){box.style.display="none";return;}
-const hits=Object.values(NODE).filter(n=>n.depth>0&&(n.id.toLowerCase().includes(v)||(T[n.id]&&T[n.id].o.toLowerCase().includes(v))||(LAB[n.id]&&LAB[n.id].e.toLowerCase().includes(v)))).slice(0,8);
+const hits=Object.values(NODE).filter(n=>n.depth>0&&(n.id.toLowerCase().includes(v)||(T[n.id]&&T[n.id].o.toLowerCase().includes(v))||(LAB[n.id]&&LAB[n.id].e.toLowerCase().includes(v))||(HION&&HI[n.id]&&HI[n.id].toLowerCase().includes(v)))).slice(0,8);
 box.innerHTML=hits.length?hits.map(n=>`<button onclick="go('${jq(n.id)}')">${n.id}<span>${n.path.slice(0,-1).join(" / ")||"branch"}</span></button>`).join(""):`<div style="padding:8px 12px;font-size:13px;color:var(--text-secondary)">No match</div>`;box.style.display="block";}
 document.addEventListener("click",e=>{if(!e.target.closest(".search"))document.getElementById("res").style.display="none";});
 route();
@@ -1249,7 +1329,18 @@ const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"
 const li=a=>a.map(x=>`<li>${x}</li>`).join("");
 let BEST={};try{BEST=JSON.parse(localStorage.getItem("sd-best")||"{}")}catch(e){BEST={}}
 function saveBest(){try{localStorage.setItem("sd-best",JSON.stringify(BEST))}catch(e){}}
-
+const HIFW=["Tool baad mein, sawaal pehle — kaun use karega, kitna fresh chahiye, kitna data, galti chalegi ya nahi.",
+"Ek din ≈ 1 lakh second, upar se peak ka factor — exact nahi, bas pata chale problem chhoti hai ya daitya.",
+"Source → ingest → process → store → serve — har dabba kisi requirement ki wajah se, aur ek alternative bhi bolo.",
+"Interviewer tode usse pehle khud todo — duplicate, late data, crash, schema change, har ek ka ilaaj batao.",
+"Requirement badli to poora ghar mat todo, ek kamra badlo — aur saaf bolo kya mila, kya gaya.",
+"2 minute ka trailer — requirements, design, risk, phase 2; yahi interviewer ki notes mein jaata hai."];
+const HISCN={fraud:"1 second mein faisla, volume chhota — yahan asli dushman latency aur double-count hai, data ka size nahi.",
+food:"GPS orders se 18 guna bhaari — GPS kharcha aur streaming tay karta hai, orders sahi hisaab; platform ko do hisson mein socho.",
+click:"Roz 3 arab events — bina partition aur cluster ke har query 150 TB padhegi, aur kachre events pe koi bharosa nahi karega.",
+migrate:"Bank ka 15 saal purana ghar shift karna — pehle kabaad (40% unused) phenko, phir saamaan wave mein, har number match karke."};
+const hiOn=()=>{if(window.HI_ON!==undefined)return !!window.HI_ON;try{return localStorage.getItem("de-kb-hi")==="1"}catch(e){return false}};
+const hiBox=t=>hiOn()&&t?`<div class="hi-line"><i class="ti ti-mood-tongue" aria-hidden="true"></i> ${esc(t)}</div>`:"";
 /* ================= FRAMEWORK ================= */
 const FW=[
 {n:"Clarify",t:"5 min",what:"Find out what the system must do before choosing any tool: who uses the data, how fresh it must be, how much there is, how correct it must be, and what constraints exist (team size, budget, compliance, existing stack).",look:["You ask about users and use cases first","You separate freshness needs per use case instead of assuming real-time","You ask about scale and growth","You ask about correctness (can we lose or duplicate data?)","You write the requirements down and confirm them"],red:["Naming tools in the first minute","Assuming everything must be real-time","Asking about trivia (colors, languages) instead of needs"],say:["Before I design anything, I'd like to understand who uses this data and how fresh it needs to be for each of them.","Let me write the requirements down, so we can check the design against them at the end."]},
@@ -1384,13 +1475,13 @@ FW.forEach((f,i)=>{const [x,y]=P[i];s+=`<g class="nd" tabindex="0" role="button"
 s+="</svg>";const f=FW[UI.fw];
 return `<div class="hint">Every system design interview follows this loop. Click a step.</div>${s}
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span class="big">${UI.fw+1}. ${f.n}</span><span class="pill">${f.t}</span></div>
-<div class="note">${f.what}</div>
+<div class="note">${f.what}</div>${hiBox(HIFW[UI.fw])}
 <div class="grid2" style="margin-top:10px"><div><div style="font-weight:500;color:var(--ok);font-size:14px"><i class="ti ti-circle-check" aria-hidden="true"></i> What earns points</div><ul class="s">${li(f.look)}</ul></div><div><div style="font-weight:500;color:var(--bad);font-size:14px"><i class="ti ti-alert-triangle" aria-hidden="true"></i> Red flags</div><ul class="s">${li(f.red)}</ul></div></div>
 <div style="font-weight:500;font-size:14px;margin-top:12px"><i class="ti ti-microphone" aria-hidden="true"></i> Say it like this</div>${f.say.map(x=>`<div class="callout" style="margin-top:6px">${x}</div>`).join("")}
 <div class="row" style="margin-top:14px"><button ${UI.fw===0?"disabled":""} onclick="UI.fw--;R()">Previous step</button><button ${UI.fw===FW.length-1?"disabled":""} onclick="UI.fw++;R()">Next step</button><button class="on" onclick="UI.tab='sim';R()"><i class="ti ti-player-play" aria-hidden="true"></i> Practice in the simulator</button></div></div>`;}
 
 function pickUI(){return `<div class="hint">Pick a mock interview. Each takes about 15 to 20 minutes to play through.</div>
-<div class="grid2" style="margin-top:10px">${SCN.map(s=>`<div class="card scn" role="button" tabindex="0" onclick="UI.sc='${s.id}';UI.step=0;R()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.sc='${s.id}';UI.step=0;R()}"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:500;font-size:16px">${s.title}</span><span class="pill">${s.lvl}</span></div><div class="hint" style="margin-top:4px">${s.co}</div><div class="note">${s.prompt}</div><div style="margin-top:8px">${s.focus.map(x=>`<span class="pill">${x}</span>`).join("")}</div>${BEST[s.id]!==undefined?`<div class="hint" style="margin-top:8px">Best score: ${BEST[s.id]}%</div>`:""}</div>`).join("")}</div>`;}
+<div class="grid2" style="margin-top:10px">${SCN.map(s=>`<div class="card scn" role="button" tabindex="0" onclick="UI.sc='${s.id}';UI.step=0;R()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.sc='${s.id}';UI.step=0;R()}"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:500;font-size:16px">${s.title}</span><span class="pill">${s.lvl}</span></div><div class="hint" style="margin-top:4px">${s.co}</div><div class="note">${s.prompt}</div>${hiBox(HISCN[s.id])}<div style="margin-top:8px">${s.focus.map(x=>`<span class="pill">${x}</span>`).join("")}</div>${BEST[s.id]!==undefined?`<div class="hint" style="margin-top:8px">Best score: ${BEST[s.id]}%</div>`:""}</div>`).join("")}</div>`;}
 
 const STEPS=["Clarify","Estimate","Architect","Break it","Defend","Scorecard"];
 function simUI(){const s=scn();
@@ -1401,7 +1492,7 @@ function done(i){const s=scn(),S=ss();return [S.q.length>=s.need,Object.keys(S.e
 const next=(l)=>`<div class="row" style="margin-top:16px;justify-content:flex-end">${UI.step>0?`<button onclick="UI.step--;R()">Back</button>`:""}<button class="on" onclick="UI.step++;R()">${l||"Next step"} <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>`;
 
 function clarUI(s){const S=ss(),left=s.need-S.q.length;
-return `<div class="bub i"><span class="who">Interviewer</span>${s.prompt} Where would you like to start?</div>
+return `<div class="bub i"><span class="who">Interviewer</span>${s.prompt} Where would you like to start?</div>${hiBox(HISCN[s.id])}
 ${S.q.map(i=>`<div class="bub y"><span class="who">You</span>${s.cq[i][0]}</div><div class="bub i" style="${s.cq[i][1]?"":"border:0.5px solid var(--warnb)"}"><span class="who">Interviewer</span>${s.cq[i][2]}</div>`).join("")}
 <div class="card" style="margin-top:14px"><div style="font-weight:500">${left>0?`Ask a question (${left} left)`:"You've used your questions."}</div><div class="hint">Good questions reveal requirements. Weak ones waste interview time.</div>
 <div>${s.cq.map((q,i)=>S.q.includes(i)?"":`<button class="chip" ${left<=0?"disabled":""} onclick="ss().q.push(${i});R()">${q[0]}</button>`).join("")}</div></div>
