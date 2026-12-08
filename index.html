@@ -26,6 +26,12 @@ code{font-family:var(--font-mono);font-size:13px;background:var(--bg-neutral);pa
 .bc{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);padding:6px 0 10px}
 .bc button{background:none;border:none;padding:0;color:var(--text-accent);font-size:13px}
 .nd{cursor:pointer}.nd:hover circle{opacity:.7}
+.nd:focus{outline:none}.nd:focus-visible circle,.nd:focus-visible rect{stroke:var(--border-accent);stroke-width:3}
+#view:focus{outline:none}
+.klist{display:none}
+.klist button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 12px;font-size:14px}
+.klist span{color:var(--text-secondary);font-size:12px;text-align:right}
+@media (max-width:600px){.kgraph{display:none}.klist{display:grid;gap:8px;margin-top:8px}}
 .hint{font-size:13px;color:var(--text-secondary)}
 .card{border:0.5px solid var(--border);border-radius:12px;padding:16px 18px;background:var(--surface-2)}
 .lh{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
@@ -42,7 +48,6 @@ code{font-family:var(--font-mono);font-size:13px;background:var(--bg-neutral);pa
 .sec ul,.sec ol{margin:0;padding-left:20px;font-size:14px;line-height:1.65}
 .txt{font-size:14px;line-height:1.65}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media (max-width:560px){.grid2{grid-template-columns:1fr}}
 pre{background:var(--bg-neutral);border-radius:var(--radius);padding:10px 12px;font-family:var(--font-mono);font-size:12.5px;line-height:1.5;overflow-x:auto;margin:8px 0 0;white-space:pre}
 .chip{font-size:12px;padding:3px 10px;border-radius:999px;margin:3px 4px 0 0}
 .opt{display:block;width:100%;text-align:left;font-size:14px;padding:8px 12px;margin-top:6px}
@@ -59,6 +64,7 @@ table.cmp td,table.cmp th{border-bottom:0.5px solid var(--border);padding:8px 6p
 .wr{background:var(--bg-success);color:var(--text-success);border-color:var(--border-success)}
 .sq{border-radius:4px;border:0.5px solid var(--border-strong);font-size:11px;display:flex;align-items:center;justify-content:center}
 .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.mini div{border:0.5px solid var(--border);border-radius:var(--radius);padding:10px;font-size:13px;line-height:1.5}
+@media (max-width:560px){.grid2,.mini{grid-template-columns:1fr}}
 .task{border:0.5px solid var(--border-strong);border-radius:8px;padding:8px 6px;font-size:12px;text-align:center;min-width:92px;line-height:1.4}
 .s-success{background:var(--bg-success);color:var(--text-success);border-color:var(--border-success)}
 .s-failed{background:var(--bg-danger);color:var(--text-danger);border-color:var(--border-danger)}
@@ -80,6 +86,7 @@ tr.gone td{color:var(--text-muted);text-decoration:line-through}tr.dup td{backgr
 .pq{border-top:0.5px solid var(--border);margin-top:16px;padding-top:12px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal button{font-size:13px;padding:8px 0}
 .g0{background:#CECBF6;color:#3C3489}.g1{background:#9FE1CB;color:#085041}.g2{background:#F5C4B3;color:#712B13}.g3{background:#FAC775;color:#633806}
+@media (prefers-color-scheme:dark){.pill{background:#0f3a2e;color:#9FE1CB}.kA,.g0{background:#2e2a5c;color:#CECBF6}.kB,.g1{background:#0f3a2e;color:#9FE1CB}.kC,.g2{background:#4a2216;color:#F5C4B3}.g3{background:#4a3208;color:#FAC775}.tk{background:#1D6E55;border-color:#9FE1CB}}
 </style>
 </head>
 <body>
@@ -87,15 +94,23 @@ tr.gone td{color:var(--text-muted);text-decoration:line-through}tr.dup td{backgr
   <div class="top"><h1>Data engineering knowledge graph</h1><span class="prog" id="prog"></span></div>
   <div class="search"><input type="search" id="q" placeholder="Search any topic: CDC, SCD, shuffle, window functions..." oninput="srch(this.value)" autocomplete="off"><div class="res" id="res" style="display:none"></div></div>
   <div class="bc" id="bc"></div>
-  <div id="view"></div>
+  <div id="view" tabindex="-1"></div>
 </div>
 <script>
 /* ---------- shared ---------- */
 const OK="background:var(--bg-success);color:var(--text-success);border-color:var(--border-success)",BAD="background:var(--bg-danger);color:var(--text-danger);border-color:var(--border-danger)",ON="background:var(--bg-accent);color:var(--text-accent);border-color:var(--border-accent)";
 const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+const jq=s=>String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'").replace(/"/g,"&quot;");
 const li=a=>a.map(x=>`<li>${x}</li>`).join("");
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
 let LR={};try{LR=JSON.parse(localStorage.getItem("de-kb-learned")||"{}")}catch(e){LR={}}
 function saveLR(){try{localStorage.setItem("de-kb-learned",JSON.stringify(LR))}catch(e){}}
+/* Sliders: don't re-render while dragging (it would destroy the slider mid-drag); render on release */
+let DRAG=false,LBL=null;
+document.addEventListener("pointerdown",e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==="range"){DRAG=true;const l=t.nextElementSibling;LBL=l&&l.tagName==="SPAN"&&l.textContent.trim().startsWith(t.value)?l:null;}},true);
+document.addEventListener("input",e=>{const t=e.target;if(DRAG&&LBL&&t instanceof HTMLInputElement&&t.type==="range")LBL.textContent=LBL.textContent.replace(/^\d+(\.\d+)?/,t.value);},true);
+const endDrag=()=>{if(DRAG){DRAG=false;LBL=null;R();}};
+document.addEventListener("pointerup",endDrag,true);document.addEventListener("pointercancel",endDrag,true);
 const S={fd:{},fdc:false,sm:"star",ren:false,ty:2,mv:0,q:null,dv:0,
 fmt:"row",rq:"avg",pc:"month",cl:false,city:"Kochi",vs:[[[1,500],[2,300],[3,200]]],ops:["Create table"],view:0,nid:4,
 st:{},logs:[],run:false,file:true,mode:"healthy",ret:1,im:"append",rows:[["2026-12-06",90,400]],ts:{nn:true,uq:true,av:true,rg:true},tr:false,sch:[["order_id","int"],["amount","decimal"],["created_at","timestamp"]],enf:true,cmsg:"",
@@ -116,7 +131,7 @@ with DAG("daily_sales", schedule="0 2 * * *",
 df.writeStream.format("console").start()`,pros:["Instant insights and reactions","Smooth, continuous load"],cons:["Complex to build and test","Always-on cost","Exactly-once is hard"],where:"Fraud detection, live dashboards, IoT, real-time recommendations.",why:"When the value of data drops fast and seconds matter.",iv:"Streaming processes unbounded data continuously with low latency. The hard parts are state, windowing, late data, and exactly-once guarantees, so I only use it when the business truly needs seconds-level freshness.",rel:["Batch","Micro-batch","Kappa","CDC","Event-driven"],q:["Which problem is unique to streaming, not batch?",["Scheduling jobs","Late and out-of-order events","Storing raw data","Writing SQL"],1,"Events arrive continuously and may be late, so streaming needs watermarks and windows."]},
 "Micro-batch":{o:"Run tiny batches every few seconds or minutes.",an:"Like a shuttle bus that leaves every 5 minutes instead of once a day.",p:["Processes small batches on a short interval.","Sits between batch and true streaming.","Spark Structured Streaming's default mode.","Each mini-batch behaves like a small batch job.","Latency is seconds to minutes."],code:`df.writeStream.trigger(processingTime="1 minute") \\
   .format("delta").option("checkpointLocation","/chk/p") \\
-  .start("/lake/payments")`,pros:["Near-real-time with simple logic","Easier exactly-once"],cons:["Not truly real-time","Overhead if intervals are tiny"],where:"Near-real-time dashboards, log aggregation, frequent lake updates.",why:"When minutes of latency are fine but hours are not.",iv:"Micro-batching gives near-real-time results using batch semantics. It is a pragmatic default when sub-second latency is not required.",rel:["Batch","Streaming"],q:["Spark Structured Streaming processes data by default as:",["Pure per-event streaming","Micro-batches","Nightly batches","CDC logs"],1,"Its default trigger runs small micro-batches."]},
+  .start("/lake/payments")`,pros:["Near-real-time with simple logic","Easier exactly-once, given checkpoints and an idempotent or transactional sink"],cons:["Not truly real-time","Overhead if intervals are tiny"],where:"Near-real-time dashboards, log aggregation, frequent lake updates.",why:"When minutes of latency are fine but hours are not.",iv:"Micro-batching gives near-real-time results using batch semantics. It is a pragmatic default when sub-second latency is not required.",rel:["Batch","Streaming"],q:["Spark Structured Streaming processes data by default as:",["Pure per-event streaming","Micro-batches","Nightly batches","CDC logs"],1,"Its default trigger runs small micro-batches."]},
 "ETL":{o:"Transform data before loading it into the warehouse.",an:"Like washing vegetables before putting them in the fridge.",p:["Extract from sources.","Transform in a separate engine like Spark or Python.","Load only clean data into the warehouse.","Schema is defined up front (schema-on-write).","Sensitive data can be masked before storage."],code:`df = pd.read_csv("orders.csv")                # Extract
 df = df.dropna()                               # Transform
 df.to_sql("orders", engine, if_exists="append")  # Load`,pros:["Warehouse stays clean","PII masked before load","Less warehouse compute"],cons:["Rigid to change","Raw data often lost"],where:"Legacy warehouses, regulated industries, on-premise systems.",why:"When compliance requires cleaning before storage.",iv:"In ETL, transformation happens before loading. It suits compliance-heavy cases where raw sensitive data must never land in the warehouse.",rel:["ELT","On-premise","Batch"],q:["Main reason to pick ETL over ELT today?",["Cheaper cloud compute","Raw PII must not be stored in the warehouse","Faster ingestion","Analysts prefer SQL"],1,"ETL lets you mask or drop sensitive data before it reaches storage."]},
@@ -141,8 +156,9 @@ gold.write.format("delta").save("/gold/daily_revenue")`,pros:["Clear quality tie
 "CDC":{o:"Capture every insert, update, and delete from a database.",an:"Like reading a shop's receipt roll instead of recounting the shelves.",p:["Tracks row-level changes in a source DB.","Log-based CDC reads the transaction log.","Very low load on the source.","Captures deletes, unlike timestamp queries.","Tools: Debezium, Fivetran, AWS DMS."],code:`{"name":"orders-cdc","config":{
  "connector.class":"io.debezium.connector.postgresql.PostgresConnector",
  "database.hostname":"db.internal","database.dbname":"shop",
- "table.include.list":"public.orders","topic.prefix":"shop"}}`,pros:["Low latency","Captures deletes","Minimal source impact"],cons:["Needs log access","Schema changes can break it"],where:"Syncing production databases to a lake or warehouse in near-real-time.",why:"When you need fresh, complete copies without hammering the source.",iv:"Log-based CDC reads the database's transaction log to stream inserts, updates, and deletes with minimal source load. Its key advantage over incremental loads is capturing deletes.",rel:["Streaming","Incremental load","Kappa","Replication"],q:["What does log-based CDC capture that a watermark incremental load misses?",["Inserts","Hard deletes","New columns","Timestamps"],1,"Deleted rows no longer exist to be queried, but the log records them."]},
-"Incremental load":{o:"Move only new or changed rows each run.",an:"Like syncing only new photos to the cloud, not your whole gallery.",p:["Loads only changed records.","Uses a watermark like updated_at.","Saves the last watermark to resume.","Uses MERGE to upsert.","Much faster than a full reload."],code:`MERGE INTO dw.orders t
+ "table.include.list":"public.orders","topic.prefix":"shop"}}`,pros:["Low latency","Captures deletes","Minimal source impact"],cons:["Needs log access","Schema changes can break it","A stalled reader can fill the source disk (replication slots, log retention)"],where:"Syncing production databases to a lake or warehouse in near-real-time.",why:"When you need fresh, complete copies without hammering the source.",iv:"Log-based CDC reads the database's transaction log to stream inserts, updates, and deletes with minimal source load. Its key advantage over incremental loads is capturing deletes.",rel:["Streaming","Incremental load","Kappa","Replication"],q:["What does log-based CDC capture that a watermark incremental load misses?",["Inserts","Hard deletes","New columns","Timestamps"],1,"Deleted rows no longer exist to be queried, but the log records them."]},
+"Incremental load":{o:"Move only new or changed rows each run.",an:"Like syncing only new photos to the cloud, not your whole gallery.",p:["Loads only changed records.","Uses a watermark like updated_at.","Saves the last watermark to resume.","Uses MERGE to upsert.","Much faster than a full reload."],code:`-- Delta Lake / Spark SQL syntax (UPDATE SET *, INSERT *)
+MERGE INTO dw.orders t
 USING (SELECT * FROM src.orders
        WHERE updated_at > :last_watermark) s
 ON t.order_id = s.order_id
@@ -193,9 +209,9 @@ return `<div class="txt">${t.o}</div>
 <div class="sec grid2"><div><h3 style="color:var(--text-success)"><i class="ti ti-circle-check" aria-hidden="true"></i>Pros</h3><ul>${li(t.pros)}</ul></div><div><h3 style="color:var(--text-danger)"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Cons</h3><ul>${li(t.cons)}</ul></div></div>
 <div class="sec grid2"><div><h3><i class="ti ti-map-pin" aria-hidden="true"></i>Where to use</h3><div class="txt">${t.where}</div></div><div><h3><i class="ti ti-target" aria-hidden="true"></i>Why use it</h3><div class="txt">${t.why}</div></div></div>
 <div class="sec"><h3><i class="ti ti-microphone" aria-hidden="true"></i>Say this in an interview</h3><div class="callout">${t.iv}</div></div>
-<div class="sec"><h3><i class="ti ti-link" aria-hidden="true"></i>Related concepts</h3>${t.rel.map(r=>`<button class="chip" onclick="go('${r}')">${r}</button>`).join("")}</div>
+<div class="sec"><h3><i class="ti ti-link" aria-hidden="true"></i>Related concepts</h3>${t.rel.map(r=>`<button class="chip" onclick="go('${jq(r)}')">${r}</button>`).join("")}</div>
 <div class="sec"><h3><i class="ti ti-help-circle" aria-hidden="true"></i>Quick check</h3><div class="txt">${t.q[0]}</div><div id="qc">${t.q[1].map((o,i)=>`<button class="opt" onclick="qc(${i})">${o}</button>`).join("")}</div><div id="qcx" class="txt" style="margin-top:8px"></div></div>
-<div style="margin-top:16px"><button onclick="cmpA='${n}';cmpB='${t.rel[0]}';go('Compare')"><i class="ti ti-arrows-left-right" aria-hidden="true"></i> Compare with ${t.rel[0]}</button></div>`;}
+<div style="margin-top:16px"><button onclick="cmpA='${jq(n)}';cmpB='${jq(t.rel[0])}';go('Compare')"><i class="ti ti-arrows-left-right" aria-hidden="true"></i> Compare with ${t.rel[0]}</button></div>`;}
 function qc(i){const t=T[curId()],b=document.querySelectorAll("#qc .opt");b.forEach((x,j)=>{x.disabled=true;if(j===t.q[2])x.classList.add("ok");else if(j===i)x.classList.add("bad");});document.getElementById("qcx").textContent=(i===t.q[2]?"Correct. ":"Not quite. ")+t.q[3];}
 
 /* ---------- practice ---------- */
@@ -204,24 +220,24 @@ const a=T[cmpA],b=T[cmpB],k=KD[[cmpA,cmpB].sort().join("|")];const row=(l,x,y)=>
 return `<div class="row" style="margin-top:0">${sel("cmpA",cmpA)}<span style="color:var(--text-secondary)">vs</span>${sel("cmpB",cmpB)}</div>
 ${k?`<div class="callout" style="margin-bottom:12px"><span style="font-weight:500">Key difference:</span> ${k}</div>`:""}
 <table class="cmp"><tr><th></th><th>${cmpA}</th><th>${cmpB}</th></tr>${row("Axis",AXOF[cmpA],AXOF[cmpB])}${row("In one line",a.o,b.o)}${row("Analogy",a.an,b.an)}${row("Pros",ul(a.pros),ul(b.pros))}${row("Cons",ul(a.cons),ul(b.cons))}${row("Where",a.where,b.where)}${row("Why",a.why,b.why)}${row("Interview",a.iv,b.iv)}</table>
-<div class="row"><button onclick="go('${cmpA}')">Open ${cmpA}</button><button onclick="go('${cmpB}')">Open ${cmpB}</button></div>`;}
+<div class="row"><button onclick="go('${jq(cmpA)}')">Open ${cmpA}</button><button onclick="go('${jq(cmpB)}')">Open ${cmpB}</button></div>`;}
 function scenUI(){const c=SC[scI];
 return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--text-secondary)"><span>Scenario ${scI+1} of ${SC.length}</span><span>Pick every pipeline type that fits, then check</span></div>
 <div class="card" style="margin-top:8px"><div class="txt" style="font-size:15px">${c.s}</div>
-<div style="margin-top:12px">${ALL.map(n=>{const st=scDone&&c.a.includes(n)?OK:scDone&&scSel.includes(n)?BAD:scSel.includes(n)?ON:"";return `<button class="chip" style="${st}" ${scDone?"disabled":""} onclick="scTog('${n}')">${n}</button>`;}).join("")}</div>
+<div style="margin-top:12px">${ALL.map(n=>{const st=scDone&&c.a.includes(n)?OK:scDone&&scSel.includes(n)?BAD:scSel.includes(n)?ON:"";return `<button class="chip" style="${st}" ${scDone?"disabled":""} onclick="scTog('${jq(n)}')">${n}</button>`;}).join("")}</div>
 <div id="scerr" class="err"></div>
 ${scDone?`<div class="sec"><h3><i class="ti ti-check" aria-hidden="true"></i>Recommended design: ${c.a.join(" + ")}</h3><div class="txt">${c.w}</div></div>`:""}
 <div class="row" style="margin-top:14px">${scDone?`<button onclick="scI=(scI+1)%SC.length;scSel=[];scDone=false;R()">Next scenario</button>`:`<button onclick="scChk()">Check my answer</button>`}</div></div>`;}
 function scTog(n){scSel=scSel.includes(n)?scSel.filter(x=>x!==n):[...scSel,n];R();}
 function scChk(){if(!scSel.length){document.getElementById("scerr").textContent="Select at least one pipeline type first";return;}scDone=true;R();}
-function newQuiz(){qz={q:[...ALL].sort(()=>Math.random()-.5).slice(0,10),i:0,sel:null,ans:false,score:0};}
+function newQuiz(){qz={q:shuf([...ALL]).slice(0,10),i:0,sel:null,ans:false,score:0};}
 function quizUI(){if(!qz)newQuiz();
 if(qz.i>=qz.q.length)return `<div class="card"><div class="big">Score: ${qz.score} / ${qz.q.length}</div><div class="txt" style="margin-top:6px;color:var(--text-secondary)">${qz.score>=8?"Interview-ready on these basics.":qz.score>=5?"Solid. Revisit the cards you missed.":"Spend more time exploring, then retry."}</div><button style="margin-top:12px" onclick="newQuiz();R()">New quiz</button></div>`;
 const n=qz.q[qz.i],t=T[n];
 return `<div style="font-size:13px;color:var(--text-secondary)">Question ${qz.i+1} of ${qz.q.length} · Score ${qz.score}</div><div class="card" style="margin-top:8px"><div class="txt" style="font-size:15px">${t.q[0]}</div>
 ${t.q[1].map((o,i)=>{let c="opt";if(qz.ans){if(i===t.q[2])c+=" ok";else if(i===qz.sel)c+=" bad";}else if(i===qz.sel)c+=" sel";return `<button class="${c}" ${qz.ans?"disabled":""} onclick="qz.sel=${i};R()">${o}</button>`;}).join("")}
 <div id="qerr" class="err"></div>
-${qz.ans?`<div class="txt" style="margin-top:10px">${t.q[3]} <button class="chip" onclick="go('${n}')">Open ${n} card</button></div>`:""}
+${qz.ans?`<div class="txt" style="margin-top:10px">${t.q[3]} <button class="chip" onclick="go('${jq(n)}')">Open ${n} card</button></div>`:""}
 <div style="margin-top:12px">${qz.ans?`<button onclick="qz.i++;qz.sel=null;qz.ans=false;R()">Next</button>`:`<button onclick="qSub()">Submit</button>`}</div></div>`;}
 function qSub(){if(qz.sel===null){document.getElementById("qerr").textContent="Select an answer first";return;}qz.ans=true;if(qz.sel===T[qz.q[qz.i]].q[2])qz.score++;R();}
 
@@ -295,13 +311,15 @@ return `<div class="row" style="margin-top:0"><button class="${!S.cl?'on':''}" o
 <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:6px">${files.map((f,i)=>`<div class="blk ${hit[i]?"rd":""}" style="text-align:center;font-family:var(--font-sans)">file ${i+1}<br><span style="font-size:11px">min: ${f.mn}<br>max: ${f.mx}</span></div>`).join("")}</div>
 <div class="note"><span class="big">${n} of 6</span> files read for <code>WHERE city = '${S.city}'</code>. ${S.cl?"Each file's min and max say exactly which city it holds, so the engine opens only one.":"Every file holds a mix of cities from Agra to Surat, so the engine can't rule any file out."}</div>
 <div class="note" style="color:var(--text-secondary)">Partitioning creates folders; clustering sorts data inside files. Use clustering for columns with many values (city, customer_id) where folders would explode. Examples: Z-ORDER or liquid clustering in Delta, sort order in Iceberg, clustering in BigQuery and Snowflake.</div>`;}
-function vOp(k){if(S.vs.length>=8)return;const last=S.vs[S.vs.length-1].map(r=>[...r]);let nt,l;
+const MAXV=8;
+function vOp(k){if(S.vs.length>=MAXV)return;const last=S.vs[S.vs.length-1].map(r=>[...r]);let nt,l;
 if(k==="ins"){nt=[...last,[S.nid,150],[S.nid+1,250]];l="Insert orders "+S.nid+" and "+(S.nid+1);S.nid+=2;}
 else if(k==="upd"){const r=last.find(r=>r[0]===2);if(!r)return;r[1]+=50;nt=last;l="Update order 2 price to "+r[1];}
 else{if(!last.find(r=>r[0]===1))return;nt=last.filter(r=>r[0]!==1);l="Delete order 1";}
 S.vs.push(nt);S.ops.push(l);S.view=S.vs.length-1;R();}
-function tfUI(){const v=S.view,t=S.vs[v];
-return `<div class="row" style="margin-top:0"><button onclick="vOp('ins')">Insert 2 orders</button><button onclick="vOp('upd')">Update order 2</button><button onclick="vOp('del')">Delete order 1</button><button onclick="S.vs=[[[1,500],[2,300],[3,200]]];S.ops=['Create table'];S.view=0;S.nid=4;R()">Reset</button></div>
+function tfUI(){const v=S.view,t=S.vs[v],full=S.vs.length>=MAXV,dis=full?"disabled":"";
+return `<div class="row" style="margin-top:0"><button ${dis} onclick="vOp('ins')">Insert 2 orders</button><button ${dis} onclick="vOp('upd')">Update order 2</button><button ${dis} onclick="vOp('del')">Delete order 1</button><button onclick="S.vs=[[[1,500],[2,300],[3,200]]];S.ops=['Create table'];S.view=0;S.nid=4;R()">Reset</button></div>
+${full?`<div class="note" style="margin-top:0;color:var(--text-warning)">This demo keeps ${MAXV} versions. Press Reset to start again.</div>`:""}
 <div class="grid2"><div><div class="hint" style="margin-bottom:6px">Table as of version ${v}</div><table class="t"><tr><th>order_id</th><th>price</th></tr>${t.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table></div>
 <div><div class="hint" style="margin-bottom:6px">Transaction log</div>${S.ops.map((o,i)=>`<div class="blk ${i===v?"rd":""}" style="margin-bottom:4px;font-family:var(--font-sans)">v${i}: ${o}</div>`).join("")}</div></div>
 <div class="row"><span class="hint">Time travel</span><input type="range" min="0" max="${S.vs.length-1}" value="${v}" style="flex:1" oninput="S.view=+this.value;R()"><span>v${v}</span></div>
@@ -351,7 +369,7 @@ const TS={uq:["unique(order_id)",r=>DQ.filter(x=>x[0]===r[0]).length>1,0],nn:["n
 function dqUI(){const res=Object.entries(TS).map(([k,t])=>({k,n:t[0],on:S.ts[k],f:DQ.filter(r=>t[1](r)).length}));
 const failing=res.filter(r=>r.on&&r.f>0).length,slipped=DQ.filter(r=>Object.entries(TS).some(([k,t])=>!S.ts[k]&&t[1](r))).length;
 const cell=(r,c)=>{const hit=S.tr&&Object.entries(TS).some(([k,t])=>S.ts[k]&&t[2]===c&&t[1](r));return `<td class="${hit?"bad":""}">${r[c]===null?"NULL":r[c]}</td>`;};
-let y="models:\n  - name: orders\n    columns:";if(S.ts.uq)y+="\n      - name: order_id\n        tests: [unique]";if(S.ts.nn)y+="\n      - name: customer_id\n        tests: [not_null]";if(S.ts.av)y+="\n      - name: status\n        tests:\n          - accepted_values:\n              values: ['pending', 'shipped', 'delivered']";if(S.ts.rg)y+="\n      - name: amount\n        tests:\n          - dbt_utils.accepted_range:\n              min_value: 0";
+let y="# dbt 1.8+ (older versions use tests: instead of data_tests:)\nmodels:\n  - name: orders\n    columns:";if(S.ts.uq)y+="\n      - name: order_id\n        data_tests: [unique]";if(S.ts.nn)y+="\n      - name: customer_id\n        data_tests: [not_null]";if(S.ts.av)y+="\n      - name: status\n        data_tests:\n          - accepted_values:\n              values: ['pending', 'shipped', 'delivered']";if(S.ts.rg)y+="\n      - name: amount\n        data_tests:\n          - dbt_utils.accepted_range:\n              min_value: 0";
 return `<div class="row" style="margin-top:0">${res.map(r=>`<label style="display:flex;gap:5px;align-items:center"><input type="checkbox" ${r.on?"checked":""} onchange="S.ts.${r.k}=this.checked;S.tr=false;R()">${r.n}</label>`).join("")}</div>
 <div class="row"><button onclick="S.tr=true;R()"><i class="ti ti-checklist" aria-hidden="true"></i> Run tests</button></div>
 <table class="t"><tr><th>order_id</th><th>customer_id</th><th>status</th><th>amount</th></tr>${DQ.map(r=>`<tr>${[0,1,2,3].map(c=>cell(r,c)).join("")}</tr>`).join("")}</table>
@@ -427,7 +445,7 @@ result  = partial.groupBy("city").agg(F.sum("s").alias("amount"))
 # Also: spark.sql.adaptive.skewJoin.enabled = true</pre>`;}
 
 /* ---------- SQL labs ---------- */
-const SD=[["North",1,100],["North",2,150],["North",3,150],["North",4,90],["South",1,200],["South",2,80],["South",3,120],["South",4,200]];
+const SD=[["North",1,180],["North",2,150],["North",3,150],["North",4,90],["South",1,200],["South",2,80],["South",3,120],["South",4,200]];
 const FN={rn:"ROW_NUMBER",rank:"RANK",dense:"DENSE_RANK",sum:"Running SUM",lag:"LAG",mavg:"Moving AVG"};
 function wcompute(){const rk=["rn","rank","dense"].includes(S.fn);const groups={};SD.forEach((r,i)=>{const g=S.part?r[0]:"all";(groups[g]=groups[g]||[]).push({r,i});});
 const out=[];Object.values(groups).forEach(g=>{g.sort((x,y)=>rk?(y.r[2]-x.r[2])||(x.r[1]-y.r[1])||x.r[0].localeCompare(y.r[0]):(x.r[1]-y.r[1])||x.r[0].localeCompare(y.r[0]));
@@ -533,17 +551,17 @@ const PF=[["Find each user's longest run of consecutive login days.","Gaps and i
 ["Compute a 7-day moving average of orders.","Running totals","AVG() OVER (ORDER BY day ROWS BETWEEN 6 PRECEDING AND CURRENT ROW)."],
 ["Rank students by marks so that equal marks share the same rank.","Window functions","Sharing ranks on ties is RANK or DENSE_RANK."]];
 const CHEAT=[["Window functions","rank, with ties","RANK / DENSE_RANK OVER (...)"],["Top-N per group","top 3 in each, Nth highest","rank in CTE, WHERE r <= N"],["Running totals","cumulative, moving average, % of total","SUM / AVG OVER (ORDER BY ... ROWS ...)"],["Period over period","growth, vs last month, next event","LAG / LEAD"],["Deduplication","latest record, remove duplicates","ROW_NUMBER ... WHERE rn = 1"],["Gaps and islands","streak, consecutive","date - ROW_NUMBER, GROUP BY grp"],["Sessionization","inactivity, visits","LAG gap > timeout, running SUM of flags"],["Anti-join","never, without, missing","NOT EXISTS / LEFT JOIN ... IS NULL"],["Pivot","as columns, side by side","SUM(CASE WHEN ... END)"],["Date spine","every day, including zero days","generate_series / dim_date LEFT JOIN"]];
-function pfReset(){SQ.pord=[...PF.keys()].sort(()=>Math.random()-.5);SQ.pi=0;SQ.pp=null;SQ.ps=0;SQ.pn=0;}
+function pfReset(){SQ.pord=shuf([...PF.keys()]);SQ.pi=0;SQ.pp=null;SQ.ps=0;SQ.pn=0;}
 pfReset();
 function pfPick(n){if(SQ.pp!==null)return;SQ.pp=n;SQ.pn++;if(n===PF[SQ.pord[SQ.pi]][1])SQ.ps++;R();}
 function pfUI(){let top;
 if(SQ.pi>=PF.length)top=`<div class="big">Score: ${SQ.ps} / ${SQ.pn}</div><div class="note">${SQ.ps>=10?"You spot patterns like an interviewer.":"Open the labs for the ones you missed, then go again."}</div><div class="row"><button onclick="pfReset();R()">Start again</button></div>`;
 else{const q=PF[SQ.pord[SQ.pi]],ans=q[1];
 top=`<div class="hint">Question ${SQ.pi+1} of ${PF.length} · Score ${SQ.ps}</div><div class="note" style="font-size:16px;margin-top:6px">${q[0]}</div>
-<div style="margin-top:10px">${PATS.map(p=>{const st=SQ.pp===null?"":p===ans?OK:p===SQ.pp?BAD:"";return `<button class="chip" style="${st}" onclick="pfPick('${p}')">${p}</button>`;}).join("")}</div>
-${SQ.pp!==null?`<div class="note">${SQ.pp===ans?"Correct.":"Not quite: this is "+ans+"."} ${q[2]}</div><div class="row"><button onclick="go('${ans}')">Open the ${ans} lab</button><button onclick="SQ.pi++;SQ.pp=null;R()">Next question</button></div>`:""}`;}
+<div style="margin-top:10px">${PATS.map(p=>{const st=SQ.pp===null?"":p===ans?OK:p===SQ.pp?BAD:"";return `<button class="chip" style="${st}" onclick="pfPick('${jq(p)}')">${p}</button>`;}).join("")}</div>
+${SQ.pp!==null?`<div class="note">${SQ.pp===ans?"Correct.":"Not quite: this is "+ans+"."} ${q[2]}</div><div class="row"><button onclick="go('${jq(ans)}')">Open the ${ans} lab</button><button onclick="SQ.pi++;SQ.pp=null;R()">Next question</button></div>`:""}`;}
 return top+`<div class="pq"><div class="note" style="margin-top:0;font-weight:500">Cheat sheet: signal words to pattern</div>
-<table class="t" style="margin-top:8px"><tr><th>Pattern</th><th>Signal words</th><th>Key SQL</th></tr>${CHEAT.map(c=>`<tr><td><button class="chip" style="margin:0" onclick="go('${c[0]}')">${c[0]}</button></td><td>${c[1]}</td><td><code>${esc(c[2])}</code></td></tr>`).join("")}</table></div>`;}
+<table class="t" style="margin-top:8px"><tr><th>Pattern</th><th>Signal words</th><th>Key SQL</th></tr>${CHEAT.map(c=>`<tr><td><button class="chip" style="margin:0" onclick="go('${jq(c[0])}')">${c[0]}</button></td><td>${c[1]}</td><td><code>${esc(c[2])}</code></td></tr>`).join("")}</table></div>`;}
 
 /* Top-N per group */
 const EMP=[["Sales","Asha",90],["Sales","Ravi",80],["Sales","Meera",80],["Sales","Kabir",70],["Tech","Zoya",120],["Tech","Dev",110],["Tech","Neha",100],["Tech","Arjun",100]];
@@ -562,7 +580,7 @@ FROM (
   FROM employees) t
 WHERE r <= ${N};`)}</pre>
 <div class="pq"><div class="note" style="margin-top:0;font-weight:500">Practice: what is the second highest distinct salary in Tech?</div>${numIn("tq",110)}
-${fb("tq","Use DENSE_RANK and keep r = 2. Neha and Arjun tie at 100, which would trip up a LIMIT/OFFSET answer if the question asked for the third.","Pick DENSE_RANK, set N to 2 and look at the Tech rows ranked 2.")}</div>`;}
+${fb("tq","120 is rank 1 and 110 is rank 2 under DENSE_RANK. It keeps working with ties: Neha and Arjun share rank 3 at 100, and the next lower salary would be rank 4.","Pick DENSE_RANK, set N to 2 and look at the Tech rows ranked 2.")}</div>`;}
 
 /* Running totals */
 const RT=[[1,100],[2,50],[2,30],[3,70],[4,20],[5,90],[6,40]];
@@ -664,7 +682,7 @@ const DSS={1:100,2:80,4:60,7:90};
 function dsUI(){const sp=SQ.sp,days=sp?[1,2,3,4,5,6,7]:Object.keys(DSS).map(Number),tot=330,avg=sp?tot/7:tot/4;
 return `<div class="note" style="margin-top:0">The daily_sales table only has rows for days when something sold. The task: a chart and average for Dec 1 to Dec 7.</div>
 <div class="row"><button class="${!sp?"on":""}" onclick="SQ.sp=false;R()">Query the table directly</button><button class="${sp?"on":""}" onclick="SQ.sp=true;R()">Join onto a date spine</button></div>
-${days.map(d=>{const v=DSS[d]||0,miss=!DSS[d];return `<div class="lane"><span style="width:52px">Dec ${d}</span>${v?`<div class="bar" style="width:${v*4}px;background:#9FE1CB;color:#085041">${v}</div>`:`<div class="bar" style="width:60px;background:var(--bg-warning);color:var(--text-warning)">0 (filled)</div>`}</div>`;}).join("")}
+${days.map(d=>{const v=DSS[d]||0;return `<div class="lane"><span style="width:52px">Dec ${d}</span>${v?`<div class="bar" style="width:${v*4}px;background:#9FE1CB;color:#085041">${v}</div>`:`<div class="bar" style="width:60px;background:var(--bg-warning);color:var(--text-warning)">0 (filled)</div>`}</div>`;}).join("")}
 <div class="note"><span class="big">${avg.toFixed(1)}</span> average daily sales. ${sp?"All 7 days are present; days with no sales show as 0, so the average is honest.":"Only 4 days exist in the table, so the chart quietly skips Dec 3, 5 and 6 and the average is inflated (330 / 4)."}</div>
 <pre>${esc(`SELECT d.day::date AS day,
        COALESCE(s.amount, 0) AS amount
@@ -698,7 +716,7 @@ const CAT=[
 {n:"tmp_revenue_test",o:"",d:"revenue test do not use??",t:["revenue"],f:"41 days ago",pii:"Unknown",cols:"dt, rev",up:"Unknown",use:"Unknown",cert:false,fresh:false}];
 const trust=a=>(a.o?25:0)+(a.d.length>30?25:0)+(a.cert?25:0)+(a.fresh?25:0);
 function catRes(){const q=GV.cq.toLowerCase();const hits=CAT.filter(a=>(!GV.cert||a.cert)&&(a.n.toLowerCase().includes(q)||a.d.toLowerCase().includes(q)||a.t.join(" ").toLowerCase().includes(q)));
-return hits.length?hits.map(a=>{const s=trust(a);return `<div class="blk" style="font-family:var(--font-sans);margin-top:6px;cursor:pointer;${GV.csel===a.n?ON:""}" onclick="GV.csel='${a.n}';R()"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-mono);font-size:13px">${a.n}</span><span style="font-size:12px;color:${s>=75?"var(--text-success)":s>=50?"var(--text-warning)":"var(--text-danger)"}">trust ${s}/100</span></div><div>${a.t.map(gtag).join("")||'<span class="hint">no tags</span>'}</div></div>`;}).join(""):`<div class="note">No assets match. Try "revenue" or "customer".</div>`;}
+return hits.length?hits.map(a=>{const s=trust(a);return `<div class="blk" role="button" tabindex="0" style="font-family:var(--font-sans);margin-top:6px;cursor:pointer;${GV.csel===a.n?ON:""}" onclick="GV.csel='${jq(a.n)}';R()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();GV.csel='${jq(a.n)}';R()}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-mono);font-size:13px">${a.n}</span><span style="font-size:12px;color:${s>=75?"var(--text-success)":s>=50?"var(--text-warning)":"var(--text-danger)"}">trust ${s}/100</span></div><div>${a.t.map(gtag).join("")||'<span class="hint">no tags</span>'}</div></div>`;}).join(""):`<div class="note">No assets match. Try "revenue" or "customer".</div>`;}
 function catUI(){const a=CAT.find(x=>x.n===GV.csel);
 return `<div class="note" style="margin-top:0">You are a new analyst who needs revenue numbers. Search the catalog, then click an asset to see its metadata.</div>
 <div class="row"><input type="search" placeholder="Search tables, tags, descriptions" value="${esc(GV.cq)}" style="flex:1;min-width:200px" oninput="GV.cq=this.value;document.getElementById('gvres').innerHTML=catRes()"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${GV.cert?"checked":""} onchange="GV.cert=this.checked;R()">Certified only</label></div>
@@ -717,7 +735,7 @@ function linUI(){const s=GV.lsel,br=GV.lmode==="break",U=new Set(br?[]:lUp(s)),D
 const st=n=>n===s?(br?["#F7C1C1","#791F1F"]:["#B5D4F4","#0C447C"]):U.has(n)?["#EEEDFE","#3C3489"]:Dn.has(n)?(br?["#FCEBEB","#A32D2D"]:["#FAEEDA","#633806"]):null;
 let svg=`<svg width="100%" viewBox="0 0 680 230" role="img" aria-label="Lineage graph">`;
 LE.forEach(([a,b])=>{const [x1,y1]=LN[a],[x2,y2]=LN[b],on=(st(a)&&st(b));svg+=`<path d="M${x1+W} ${y1+H/2} C${x1+W+20} ${y1+H/2},${x2-20} ${y2+H/2},${x2} ${y2+H/2}" fill="none" stroke="${on?(br?"#E24B4A":"#378ADD"):"var(--border-strong)"}" stroke-width="${on?1.6:0.8}"/>`;});
-Object.entries(LN).forEach(([n,[x,y]])=>{const c=st(n);svg+=`<g class="nd" onclick="GV.lsel='${n}';R()"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="6" fill="${c?c[0]:"var(--surface-2)"}" stroke="${c?c[1]:"var(--border-strong)"}" stroke-width="0.8"/><text x="${x+W/2}" y="${y+H/2}" text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:${c?c[1]:"var(--text-primary)"}">${n}</text></g>`;});
+Object.entries(LN).forEach(([n,[x,y]])=>{const c=st(n);svg+=`<g class="nd" tabindex="0" role="button" aria-label="${n}" onclick="GV.lsel='${jq(n)}';R()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();GV.lsel='${jq(n)}';R()}"><rect x="${x}" y="${y}" width="${W}" height="${H}" rx="6" fill="${c?c[0]:"var(--surface-2)"}" stroke="${c?c[1]:"var(--border-strong)"}" stroke-width="0.8"/><text x="${x+W/2}" y="${y+H/2}" text-anchor="middle" dominant-baseline="central" style="font-size:11px;fill:${c?c[1]:"var(--text-primary)"}">${n}</text></g>`;});
 svg+="</svg>";const dash=[...Dn].filter(n=>LN[n][0]===545);
 return `<div class="row" style="margin-top:0"><button class="${!br?"on":""}" onclick="GV.lmode='trace';R()">Trace</button><button class="${br?"on":""}" onclick="GV.lmode='break';R()">Break it (impact analysis)</button><span class="hint">Click any box.</span></div>${svg}
 <div class="row" style="font-size:12px;gap:14px">${br?'<span><span class="rec" style="background:#FCEBEB;color:#A32D2D">red</span> impacted</span>':'<span><span class="rec" style="background:#EEEDFE;color:#3C3489">purple</span> upstream (where it comes from)</span><span><span class="rec" style="background:#FAEEDA;color:#633806">amber</span> downstream (what depends on it)</span>'}</div>
@@ -732,7 +750,7 @@ const ROLES={"Analyst (India)":{row:r=>r[1]==="India",email:"mask",card:"hide",s
 function acUI(){const R0=ROLES[GV.role],rows=CUS.filter(R0.row);
 const em=(v,m)=>m==="show"?v:m==="mask"?v[0]+"****@"+v.split("@")[1]:"[hidden]",cd=(v,m)=>m==="show"?v:m==="last4"?"**** "+v.slice(-4):"[hidden]";
 const ph=v=>GV.abac&&!R0.pii?v.slice(0,3)+" *****":v,leak=GV.phone&&!GV.abac&&!R0.pii;
-return `<div class="row" style="margin-top:0">${Object.keys(ROLES).map(r=>`<button class="${GV.role===r?"on":""}" onclick="GV.role='${r}';R()">${r}</button>`).join("")}</div>
+return `<div class="row" style="margin-top:0">${Object.keys(ROLES).map(r=>`<button class="${GV.role===r?"on":""}" onclick="GV.role='${jq(r)}';R()">${r}</button>`).join("")}</div>
 <div class="hint">Everyone runs the same query: SELECT * FROM customers</div>
 <table class="t" style="margin-top:6px"><tr><th>name</th><th>region</th><th>email</th><th>card_number</th><th>total_spend</th>${GV.phone?"<th>phone</th>":""}</tr>${rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${em(r[2],R0.email)}</td><td>${cd(r[3],R0.card)}</td><td>${R0.spend==="show"?r[4]:"[hidden]"}</td>${GV.phone?`<td class="${leak?"bad":""}">${ph(r[5])}</td>`:""}</tr>`).join("")}</table>
 <div class="note"><span class="big">${rows.length} of 4</span> rows visible. ${R0.why}</div>
@@ -760,7 +778,7 @@ ${gmcq("q3",["Give everyone read access, but block writes","Give each person onl
 const PCOL=[["name","Asha Verma","Ravi Kumar","high"],["email","asha@gmail.com","ravi@yahoo.com","high"],["phone","+91 98765 43210","+91 91234 56780","high"],["date_of_birth","2001-04-17","1998-11-02","high"],["city","Pune","Delhi","low"],["order_total","1250","980","none"]];
 const TECH=["keep","mask","hash","tokenize","generalize","drop"];
 function hh(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return (h>>>0).toString(16).padStart(8,"0");}
-function papply(c,v,t){if(t==="keep")return v;if(t==="hash")return "sha256:"+hh(v);if(t==="tokenize")return "tok_"+hh(v+"vault").slice(0,6);
+function papply(c,v,t){if(t==="keep")return v;if(t==="hash")return "hash:"+hh(v);if(t==="tokenize")return "tok_"+hh(v+"vault").slice(0,6);
 if(t==="mask")return c==="email"?v[0]+"****@"+v.split("@")[1]:c==="phone"?v.slice(0,3)+" ***** "+v.slice(-4):c==="date_of_birth"?"****-**-**":v[0]+"****";
 if(t==="generalize")return c==="date_of_birth"?v.slice(0,4):c==="name"?v.split(" ").map(x=>x[0]+".").join(""):c==="city"?({Pune:"West India",Delhi:"North India"})[v]:c==="email"?"@"+v.split("@")[1]:c==="phone"?v.slice(0,3):(+v<1000?"under 1000":"1000-1500");return "";}
 function piiUI(){const cols=PCOL.filter(c=>GV.tech[c[0]]!=="drop"),exposed=PCOL.filter(c=>c[3]==="high"&&GV.tech[c[0]]==="keep").length;
@@ -771,6 +789,7 @@ return `<div class="row" style="margin-top:0"><button onclick="GV.scan=true;R()"
 <div class="note"><span class="big" style="color:${exposed?"var(--text-danger)":"var(--text-success)"}">${exposed}</span> high-risk column${exposed===1?"":"s"} still exposed.</div>
 <table class="t" style="margin-top:10px"><tr><th>technique</th><th>reversible?</th><th>can still join or count unique?</th><th>good for</th></tr>
 <tr><td>mask</td><td>no</td><td>no</td><td>showing part of a value to support staff</td></tr><tr><td>hash</td><td>no (add a secret salt)</td><td>yes, same input gives same output</td><td>analytics on unique customers</td></tr><tr><td>tokenize</td><td>yes, only via a secure vault</td><td>yes</td><td>payments, systems that need the real value later</td></tr><tr><td>generalize</td><td>no</td><td>partly</td><td>age bands, regions, aggregates</td></tr><tr><td>drop</td><td>no</td><td>no</td><td>data nobody needs (the safest PII is PII you don't keep)</td></tr></table>
+<div class="hint" style="margin-top:6px">The hashes and tokens shown here are short illustrative values. Real systems use a salted SHA-256 or HMAC, or a token vault.</div>
 <div class="pq"><div class="note" style="margin-top:0;font-weight:500">Practice: analysts must count unique customers across tables but must never see emails. Best technique for email?</div>
 ${gmcq("q4",["Mask","Hash (with a secret salt)","Drop","Keep"],1,"A salted hash turns the same email into the same code everywhere, so joins and COUNT(DISTINCT) still work, but nobody can read the email.")}</div>`;}
 
@@ -817,7 +836,7 @@ UPDATE gold.customer_360
  WHERE customer_id = 'U42';
 VACUUM silver.orders RETAIN 168 HOURS;  -- Delta: physically remove old files`)}</pre>
 <div class="pq"><div class="note" style="margin-top:0;font-weight:500">Retention policy: how long do we keep raw clickstream events?</div>
-<div class="row"><span>Keep for</span><input type="range" min="30" max="1095" step="30" value="${GV.ret}" style="flex:1" oninput="GV.ret=+this.value;R()"><span class="big" style="font-size:18px">${GV.ret} days</span></div>
+<div class="row"><span>Keep for</span><input type="range" min="30" max="1095" step="5" value="${GV.ret}" style="flex:1" oninput="GV.ret=+this.value;R()"><span class="big" style="font-size:18px">${GV.ret} days</span></div>
 <div class="note">At 50 GB per day that is <span style="font-weight:500">${tb.toFixed(1)} TB</span>, about <span style="font-weight:500">$${cost} per month</span> in storage. ${viol?'<span style="color:var(--text-danger)">This breaks the company policy of 365 days maximum for raw personal data.</span>':"Within the 365-day policy. Older data is deleted automatically by a scheduled job or storage lifecycle rule."} Keeping data forever is both a cost and a legal risk.</div></div>
 <div class="pq"><div class="note" style="margin-top:0;font-weight:500">Practice: you ran DELETE on a Delta table. Can someone still read U42's old rows?</div>
 ${gmcq("q6",["No, DELETE removes them instantly","Yes, through time travel, until old versions are vacuumed","Only admins, forever","Only if the table is partitioned"],1,"DELETE writes a new version; old data files stay for time travel until VACUUM removes them after the retention window. Backups need the same treatment.")}</div>`;}
@@ -889,16 +908,16 @@ const DOC=[["One task in the stage runs for 40 minutes; the other 199 finish in 
 ["Nothing fails at df.filter(...); the error only appears 20 lines later at .write().","Jobs, stages, tasks","Transformations are lazy. Only the action runs the plan, so errors surface there."],
 ["explain() shows a full scan even though you filter on date.","Catalyst and explain","Check PartitionFilters and PushedFilters. A UDF or a cast on the column can block pushdown."],
 ["A streaming aggregation's state keeps growing until executors crash.","Structured Streaming","Without a watermark, Spark keeps every window's state forever. Add withWatermark."],
-["The job has 6 executors with 4 cores each, but only 8 tasks ever run at once.","Architecture","Parallelism is the smaller of free slots and partitions. If the input has only 8 partitions, repartition or read with smaller splits."]];
-const DLABS=["Architecture","Jobs, stages, tasks","Catalyst and explain","Partitions","Shuffle","Small files","Broadcast join","Skew","AQE","Memory and OOM","Caching","UDFs vs built-ins","Structured Streaming"];
-function docReset(){SP.dord=[...DOC.keys()].sort(()=>Math.random()-.5);SP.di=0;SP.dp=null;SP.ds=0;SP.dn=0;}
+["The job has 6 executors with 4 cores each, but only 8 tasks ever run at once.","Spark architecture","Parallelism is the smaller of free slots and partitions. If the input has only 8 partitions, repartition or read with smaller splits."]];
+const DLABS=["Spark architecture","Jobs, stages, tasks","Catalyst and explain","Partitions","Shuffle","Small files","Broadcast join","Skew","AQE","Memory and OOM","Caching","UDFs vs built-ins","Structured Streaming"];
+function docReset(){SP.dord=shuf([...DOC.keys()]);SP.di=0;SP.dp=null;SP.ds=0;SP.dn=0;}
 docReset();
 function docPick(n){if(SP.dp!==null)return;SP.dp=n;SP.dn++;if(n===DOC[SP.dord[SP.di]][1])SP.ds++;R();}
 function docUI(){let top;
 if(SP.di>=DOC.length)top=`<div class="big">Score: ${SP.ds} / ${SP.dn}</div><div class="row"><button onclick="docReset();R()">Start again</button></div>`;
 else{const d=DOC[SP.dord[SP.di]];top=`<div class="hint">Case ${SP.di+1} of ${DOC.length} · Score ${SP.ds}</div><div class="callout" style="margin-top:6px;font-size:15px">${d[0]}</div><div class="note" style="font-weight:500">Which topic explains it?</div>
-<div>${DLABS.map(n=>`<button class="chip" style="${SP.dp===null?"":n===d[1]?OK:n===SP.dp?BAD:""}" onclick="docPick('${n}')">${n}</button>`).join("")}</div>
-${SP.dp!==null?`<div class="note">${SP.dp===d[1]?"Correct.":"It's "+d[1]+"."} ${d[2]}</div><div class="row"><button onclick="go('${d[1]}')">Open the ${d[1]} lab</button><button onclick="SP.di++;SP.dp=null;R()">Next case</button></div>`:""}`;}
+<div>${DLABS.map(n=>`<button class="chip" style="${SP.dp===null?"":n===d[1]?OK:n===SP.dp?BAD:""}" onclick="docPick('${jq(n)}')">${n}</button>`).join("")}</div>
+${SP.dp!==null?`<div class="note">${SP.dp===d[1]?"Correct.":"It's "+d[1]+"."} ${d[2]}</div><div class="row"><button onclick="go('${jq(d[1])}')">Open the ${d[1]} lab</button><button onclick="SP.di++;SP.dp=null;R()">Next case</button></div>`:""}`;}
 return top+`<div class="pq"><div class="note" style="margin-top:0;font-weight:500">The 5 S: almost every slow Spark job is one of these</div>
 <table class="t" style="margin-top:8px"><tr><th>problem</th><th>what you see in the Spark UI</th><th>first fix</th></tr>
 <tr><td>Spill</td><td>Spill (Memory) and Spill (Disk) columns in a stage</td><td>more, smaller partitions; broadcast small side</td></tr>
@@ -911,7 +930,7 @@ return top+`<div class="pq"><div class="note" style="margin-top:0;font-weight:50
 <div class="pq"><div class="note" style="margin-top:0;font-weight:500">Numbers to remember</div>
 <table class="t" style="margin-top:8px"><tr><td>spark.sql.shuffle.partitions</td><td>200 by default</td></tr><tr><td>spark.sql.files.maxPartitionBytes</td><td>128 MB per input split</td></tr><tr><td>spark.sql.autoBroadcastJoinThreshold</td><td>10 MB</td></tr><tr><td>spark.executor.memoryOverhead</td><td>max(10% of executor memory, 384 MiB)</td></tr><tr><td>Adaptive Query Execution</td><td>on by default since Spark 3.2</td></tr><tr><td>Healthy partition size</td><td>roughly 100 to 200 MB</td></tr><tr><td>Cores per executor</td><td>about 4 to 5 is a common starting point</td></tr></table></div>`;}
 
-/* Architecture */
+/* Spark architecture */
 const AST=["You submit the app. The driver starts and runs your main program.","The driver turns your code into a plan (DAG) of stages and tasks.","The driver asks the cluster manager (YARN, Kubernetes, standalone) for executors.","Executors start on worker machines. The driver sends them tasks, one per partition.","Executors run tasks in parallel (one task per core) and keep shuffle data and cache.","Results or status go back to the driver. Only small results should ever reach it."];
 function arUI(){const slots=SP.ne*SP.nc,waves=Math.ceil(200/Math.max(1,slots-(SP.dead!==null?SP.nc:0)));
 const ex=Array.from({length:SP.ne},(_,i)=>{const dead=SP.dead===i;return `<div class="ex" style="${dead?"opacity:.45;text-decoration:line-through":""}${SP.as>=3&&!dead?";border-color:var(--border-accent)":""}">Executor ${i+1}<div style="display:flex;gap:3px;justify-content:center;margin-top:6px">${Array.from({length:SP.nc},()=>`<span style="width:14px;height:14px;border-radius:3px;background:${SP.as>=4&&!dead?"#9FE1CB":"var(--bg-neutral)"};border:0.5px solid var(--border-strong)"></span>`).join("")}</div>${dead?'<div style="font-size:11px">killed</div>':""}</div>`;}).join("");
@@ -928,7 +947,7 @@ ${smcq("q1",["Spread across the executors","On the driver, in one JVM","In the c
 /* Jobs, stages, tasks */
 const OPS={read:["src",'df = spark.read.parquet("orders/")   # 8 files'],filter:["n",'df = df.filter("amount > 100")'],withColumn:["n",'df = df.withColumn("tax", F.col("amount") * 0.18)'],groupBy:["w",'df = df.groupBy("city").agg(F.sum("amount"))'],join:["w",'df = df.join(customers, "customer_id")'],orderBy:["w",'df = df.orderBy("amount")'],count:["a","df.count()"],show:["a","df.show()"],write:["a",'df.write.parquet("out/")']};
 function jsUI(){const ops=SP.ops,acts=ops.map((o,i)=>[o,i]).filter(([o])=>OPS[o][0]==="a");
-const jobs=acts.map(([a,ai],k)=>{const segs=[[]];ops.slice(0,ai).forEach(o=>{if(OPS[o][0]==="w")segs.push([o]);else segs[segs.length-1].push(o);});segs[segs.length-1].push(a);
+const jobs=acts.map(([a,ai],k)=>{const segs=[[]];ops.slice(0,ai).forEach(o=>{const t=OPS[o][0];if(t==="a")return;if(t==="w")segs.push([o]);else segs[segs.length-1].push(o);});segs[segs.length-1].push(a);
 return `<div class="note" style="font-weight:500">Job ${k+1}, triggered by ${a}()</div><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap">${segs.map((s,i)=>`<div class="task" style="min-width:110px">Stage ${i+1}<br><span style="font-size:11px">${s.join(" → ")}</span><br><span style="font-size:11px;color:var(--text-secondary)">${i===0?"8 tasks (8 files)":"200 tasks (shuffle)"}</span></div>${i<segs.length-1?'<span style="font-size:11px;color:var(--text-warning)">shuffle →</span>':""}`).join("")}</div>`;}).join("");
 return `<div class="note" style="margin-top:0">Build a pipeline by clicking steps. Grey steps are transformations, amber steps are actions.</div>
 <div class="row">${Object.keys(OPS).filter(o=>o!=="read").map(o=>`<button style="${OPS[o][0]==="a"?"background:var(--bg-warning);color:var(--text-warning);border-color:var(--border-warning)":OPS[o][0]==="w"?"border-color:var(--border-accent)":""}" onclick="SP.ops.push('${o}');R()">${o}${OPS[o][0]==="w"?" (wide)":""}</button>`).join("")}<button onclick="if(SP.ops.length>1)SP.ops.pop();R()">Undo</button><button onclick="SP.ops=['read'];R()">Reset</button></div>
@@ -1058,28 +1077,22 @@ const WMS=[null,5,10,20];
 function stUI(){const d=WMS[SP.wm];let mx=-1;const ev=SEV.map(([n,t,a])=>{const wm=d===null?-Infinity:mx-d;const ok=t>=wm;if(t>mx)mx=t;return [n,t,a,ok,wm];});
 const fw=d===null?-Infinity:mx-d;const wins=[[0,10],[10,20],[20,30]].map(([s,e])=>[s,e,ev.filter(x=>x[3]&&x[1]>=s&&x[1]<e).length,e<=fw]);
 const appErr=d===null&&SP.om==="append";const tm=m=>`10:${String(m).padStart(2,"0")}`;
+const code=`(events\n${d===null?"":`  .withWatermark("event_time", "${d} minutes")\n`}  .groupBy(F.window("event_time", "10 minutes"))\n  .count()\n  .writeStream\n  .outputMode("${SP.om}")\n  .option("checkpointLocation", "s3://chk/clicks/")\n  .trigger(processingTime="1 minute")\n  .toTable("clicks_per_10min"))`;
 return `<div class="note" style="margin-top:0">Counting clicks in 10-minute windows by event time. Some events arrive late (phones offline, network delays).</div>
 <div class="row"><span>Watermark</span>${WMS.map((w,i)=>`<button class="${SP.wm===i?"on":""}" onclick="SP.wm=${i};R()">${w===null?"none":w+" min"}</button>`).join("")}<span style="margin-left:8px">Output</span>${["append","update","complete"].map(o=>sbtn("om",o,o,SP.om)).join("")}</div>
 <table class="t"><tr><th>event</th><th>happened (event time)</th><th>arrived</th><th>result</th></tr>${ev.map(x=>`<tr><td>${x[0]}</td><td>${tm(x[1])}</td><td>${tm(x[2])}</td><td class="${x[3]?"":"bad"}">${x[3]?(x[2]-x[1]>5?"accepted (late)":"accepted"):`dropped: older than watermark ${tm(x[4])}`}</td></tr>`).join("")}</table>
 <table class="t" style="margin-top:8px"><tr><th>window</th><th>count</th><th>state</th></tr>${wins.map(w=>`<tr><td>${tm(w[0])} to ${tm(w[1])}</td><td>${w[2]}</td><td>${d===null?"kept forever (state keeps growing)":w[3]?"closed, state freed"+(SP.om==="append"?", final count emitted":""):"still open, waiting for late events"}</td></tr>`).join("")}</table>
 <div class="note">${appErr?'<span style="color:var(--text-danger)">Spark refuses this: append mode needs a watermark for streaming aggregations, because it must know when a window is final.</span>':{append:"Append emits each window once, only after the watermark passes its end. Results arrive later, but never change.",update:"Update emits windows whose counts changed in each micro-batch. Fresher, but downstream must handle updates.",complete:"Complete re-emits the whole result table every trigger, so all state is kept. Only for small aggregates."}[SP.om]} ${d===null?"":"A bigger watermark accepts more late data but keeps state longer."}</div>
+<div class="note" style="color:var(--text-secondary)">Simplified model: real Spark advances the watermark once per micro-batch, not per event, and only guarantees to keep events newer than it. Slightly older events may still be counted, so never treat the watermark as an exact cut-off.</div>
 <div class="row"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" ${SP.ck?"checked":""} onchange="SP.ck=this.checked;SP.crash=false;R()">checkpointLocation set</label><button onclick="SP.crash=true;R()">Crash the job at 10:25 and restart</button></div>
 ${SP.crash?`<div class="log">${SP.ck?"Restarted. Read offsets and state from the checkpoint, resumed from Kafka offset 1,204. No data lost; with an idempotent or transactional sink (like Delta), no duplicates either.":'<span style="color:var(--text-danger)">Restarted with no checkpoint. Spark has no idea where it stopped: either it starts from the latest offsets (data lost) or from the earliest (everything reprocessed, duplicates downstream). Window state is gone.</span>'}</div>`:""}
-<pre>${esc(`(events
-  .withWatermark("event_time", "${d===null?10:d} minutes")
-  .groupBy(F.window("event_time", "10 minutes"))
-  .count()
-  .writeStream
-  .outputMode("${SP.om}")
-  .option("checkpointLocation", "s3://chk/clicks/")
-  .trigger(processingTime="1 minute")
-  .toTable("clicks_per_10min"))`)}</pre>
+<pre>${esc(code)}</pre>
 <div class="pq"><div class="note" style="margin-top:0;font-weight:500">Practice: what does a 10-minute watermark mean?</div>
 ${smcq("q10",["Spark processes data every 10 minutes","Spark waits for events up to 10 minutes behind the latest event time seen, then drops older ones and frees their state","Events older than 10 minutes in wall-clock time are deleted","The job restarts every 10 minutes"],1,"The watermark trades completeness for bounded state. It is based on event time, not on the clock.")}</div>`;}
 
 Object.assign(LAB,{
 "Spark doctor":{e:"Real Spark work is mostly detective work: something is slow or crashes, and you must recognize the symptom. Read each case like a doctor reads symptoms, then pick the cause.",s:"When a job is slow, I don't guess. I find the slow stage in the Spark UI, compare max and median task time for skew, check spill and shuffle sizes, read the SQL plan for the join strategy, and then fix the one cause: spill, skew, shuffle, storage or serialization.",u:docUI},
-"Architecture":{e:"Spark is like a restaurant. The driver is the head chef who reads the order and plans the work, the cluster manager hires cooks, and the executors are cooks who each handle a few dishes at once (cores).",s:"The driver plans the job as a DAG and schedules tasks; the cluster manager (YARN, Kubernetes or standalone) allocates executors; executors run tasks, one per core, and hold shuffle data and cache. Lost executors are recovered by recomputing from lineage, but a driver failure kills the app.",u:arUI},
+"Spark architecture":{e:"Spark is like a restaurant. The driver is the head chef who reads the order and plans the work, the cluster manager hires cooks, and the executors are cooks who each handle a few dishes at once (cores).",s:"The driver plans the job as a DAG and schedules tasks; the cluster manager (YARN, Kubernetes or standalone) allocates executors; executors run tasks, one per core, and hold shuffle data and cache. Lost executors are recovered by recomputing from lineage, but a driver failure kills the app.",u:arUI},
 "Jobs, stages, tasks":{e:"Spark is lazy, like a student who only starts homework when the teacher actually collects it. Transformations just write down the plan; an action (count, write, show) makes Spark do the work.",s:"Transformations are lazy and build a DAG; actions trigger jobs. Each job splits into stages at shuffle boundaries, and each stage runs one task per partition. Multiple actions recompute the lineage unless the data is cached.",u:jsUI},
 "Catalyst and explain":{e:"Catalyst is Spark's smart planner. Before running, it rewrites your query to read less: only the folders, columns and row groups it needs. explain() shows you the plan it chose.",s:"Catalyst analyzes, optimizes and physically plans queries: predicate pushdown, partition pruning, column pruning, and join strategy selection, then Tungsten generates code. I read plans bottom-up and check PartitionFilters, PushedFilters and the join type. UDFs and casts on filter columns can block pushdown.",u:ctlUI},
 "Small files":{e:"Reading 10,000 tiny files is like reading 10,000 one-line letters: most of the time goes into opening envelopes. Fewer, bigger files are much faster to read.",s:"Small files hurt because file listing and open overhead dominate. They usually come from partitionBy writes after many shuffle partitions, short streaming triggers or tiny appends. I fix them with repartition by the partition column before writing, maxRecordsPerFile, and compaction (OPTIMIZE, auto compaction).",u:sfUI},
@@ -1094,49 +1107,58 @@ function simFrame(){
     if(!f||!src)return;
     const fit=()=>{try{const d=f.contentDocument;if(d&&d.body)f.style.height=Math.max(600,d.documentElement.scrollHeight+20)+"px";}catch(e){}};
     f.onload=()=>{fit();try{new ResizeObserver(fit).observe(f.contentDocument.body);}catch(e){setInterval(fit,800);}};
-f.srcdoc=src.innerHTML.replace('<script type="text/plain" id="simjs">','<script>');
+    f.srcdoc=src.innerHTML.replace('<script type="text/plain" id="simjs">','<script>');
   },0);
   return `<iframe id="simframe" title="System design simulator" style="width:100%;height:700px;border:0.5px solid var(--border);border-radius:12px;background:var(--surface-2)"></iframe>`;
 }
 /* ---------- knowledge graph ---------- */
 const labs=(ids)=>ids.map(id=>({id,type:"lab"}));
 const TREE={id:"Data engineering",kids:[
-{id:"Pipeline types",d:"19 types on 6 axes",kids:Object.keys(AX).map(a=>({id:a,d:AX[a].d,kids:AX[a].c.map(t=>({id:t,type:"card"}))}))},
+{id:"Pipeline types",d:`${ALL.length} types on ${Object.keys(AX).length} axes`,kids:Object.keys(AX).map(a=>({id:a,d:AX[a].d,kids:AX[a].c.map(t=>({id:t,type:"card"}))}))},
 {id:"Data modeling",d:"How tables are shaped",kids:labs(["Fact vs dimension","Star vs snowflake","SCD types","Data Vault"])},
 {id:"Storage",d:"How data sits on disk",kids:labs(["Row vs column","Partitioning","Clustering","Delta, Iceberg, Hudi"])},
 {id:"Orchestration",d:"Running and trusting data",kids:labs(["Airflow DAG","Idempotency","Data quality tests","Data contracts"])},
-{id:"Spark",d:"How big jobs run fast",kids:[{id:"Spark doctor",type:"lab"},{id:"How Spark runs",d:"Driver, DAG, plan",kids:labs(["Architecture","Jobs, stages, tasks","Catalyst and explain"])},{id:"Moving data",d:"Partitions and files",kids:labs(["Partitions","Shuffle","Small files"])},{id:"Joins and skew",d:"The usual slow part",kids:labs(["Broadcast join","Skew","AQE"])},{id:"Memory and code",d:"OOM, cache, UDFs",kids:labs(["Memory and OOM","Caching","UDFs vs built-ins"])},{id:"Structured Streaming",type:"lab"}]},
+{id:"Spark",d:"How big jobs run fast",kids:[{id:"Spark doctor",type:"lab"},{id:"How Spark runs",d:"Driver, DAG, plan",kids:labs(["Spark architecture","Jobs, stages, tasks","Catalyst and explain"])},{id:"Moving data",d:"Partitions and files",kids:labs(["Partitions","Shuffle","Small files"])},{id:"Joins and skew",d:"The usual slow part",kids:labs(["Broadcast join","Skew","AQE"])},{id:"Memory and code",d:"OOM, cache, UDFs",kids:labs(["Memory and OOM","Caching","UDFs vs built-ins"])},{id:"Structured Streaming",type:"lab"}]},
 {id:"SQL patterns",d:"10 interview patterns",kids:[{id:"Pattern finder",type:"lab"},{id:"Ranking",d:"Order and pick rows",kids:labs(["Window functions","Top-N per group","Deduplication"])},{id:"Running and comparing",d:"Totals and changes",kids:labs(["Running totals","Period over period"])},{id:"Streaks and sessions",d:"Group by time",kids:labs(["Gaps and islands","Sessionization"])},{id:"Reshaping and finding",d:"Missing, wide, filled",kids:labs(["Anti-join","Pivot","Date spine"])}]},
 {id:"Governance",d:"Find, protect, trust",kids:[{id:"Know your data",d:"Catalog and lineage",kids:labs(["Data catalog","Data lineage"])},{id:"Protect your data",d:"Access and privacy",kids:labs(["Access control","PII protection"])},{id:"Trust your data",d:"Quality and compliance",kids:labs(["Data observability","Compliance and retention"])},{id:"Run governance",d:"People and platform",kids:labs(["Ownership roles","Governance platform"])}]},
 {id:"System design",d:"Mock interviews",kids:[{id:"Design simulator",type:"sim"}]},
 {id:"Practice",d:"Compare, apply, test",kids:[{id:"Compare",type:"cmp"},{id:"Scenarios",type:"scn"},{id:"Quiz",type:"quiz"}]}]};
 const NODE={};
-(function build(n,p){NODE[n.id]=n;n.path=p?[...p.path,n.id]:[];n.depth=n.path.length;(n.kids||[]).forEach(k=>build(k,n));})(TREE,null);
+(function build(n,p){if(NODE[n.id])console.warn("Duplicate node id:",n.id);NODE[n.id]=n;n.path=p?[...p.path,n.id]:[];n.depth=n.path.length;(n.kids||[]).forEach(k=>build(k,n));})(TREE,null);
 const learnable=n=>n.type==="card"||n.type==="lab";
 function leaves(n){return n.kids?n.kids.flatMap(leaves):learnable(n)?[n.id]:[];}
 let path=[];
 const curId=()=>path.length?path[path.length-1]:TREE.id;
-function go(id){if(!NODE[id])return;path=NODE[id].path.slice();document.getElementById("res").style.display="none";document.getElementById("q").value="";R();window.scrollTo({top:0,behavior:"smooth"});}
-function home(){path=[];R();}
-function crumbs(){const parts=[TREE.id,...path];return parts.map((p,i)=>i<parts.length-1?`<button onclick="${i===0?"home()":`go('${p}')`}">${p}</button><span>/</span>`:`<span style="color:var(--text-primary)">${p}</span>`).join("");}
+function navFocus(){const v=document.getElementById("view");try{v.focus({preventScroll:true})}catch(e){}}
+function go(id,fromHist){if(!NODE[id])return;path=NODE[id].path.slice();document.getElementById("res").style.display="none";document.getElementById("q").value="";
+const v=document.getElementById("view");if(document.activeElement&&v.contains(document.activeElement))document.activeElement.blur();
+R();navFocus();
+if(!fromHist){const h="#"+encodeURIComponent(id);if(location.hash!==h){try{history.pushState(null,"",h)}catch(e){location.hash=h}}}
+window.scrollTo({top:0,behavior:"smooth"});}
+function home(fromHist){path=[];const v=document.getElementById("view");if(document.activeElement&&v.contains(document.activeElement))document.activeElement.blur();R();navFocus();
+if(!fromHist&&location.hash){try{history.pushState(null,"",location.pathname+location.search)}catch(e){location.hash=""}}}
+function route(){let id="";try{id=decodeURIComponent(location.hash.slice(1))}catch(e){}if(id&&NODE[id])go(id,true);else home(true);}
+window.addEventListener("popstate",route);window.addEventListener("hashchange",route);
+function crumbs(){const parts=[TREE.id,...path];return parts.map((p,i)=>i<parts.length-1?`<button onclick="${i===0?"home()":`go('${jq(p)}')`}">${p}</button><span>/</span>`:`<span style="color:var(--text-primary)">${p}</span>`).join("");}
 const COL=[["#888780","#5F5E5A"],["#7F77DD","#534AB7"],["#D85A30","#993C1D"],["#1D9E75","#0F6E56"]];
 function graphUI(node){const kids=node.kids,cx=340,cy=225,R0=kids.length>7?185:kids.length>5?170:kids.length>4?160:145;
 let s=`<svg width="100%" viewBox="0 0 680 450" role="img" aria-label="Knowledge graph for ${node.id}">`;
 const pos=kids.map((k,i)=>{const a=-Math.PI/2+i*2*Math.PI/kids.length;return [cx+R0*Math.cos(a),cy+R0*Math.sin(a)];});
 pos.forEach(([x,y])=>s+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--border-strong)" stroke-width="0.8"/>`);
-const cc=COL[Math.min(node.depth,1)===0?0:1];
 s+=`<circle cx="${cx}" cy="${cy}" r="32" fill="${node.depth===0?COL[0][0]:node.depth===1?COL[1][0]:COL[2][0]}" stroke="${node.depth===0?COL[0][1]:node.depth===1?COL[1][1]:COL[2][1]}" stroke-width="0.8" opacity=".9"/><text x="${cx}" y="${cy+50}" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text-primary)">${node.id}</text>`;
 kids.forEach((k,i)=>{const [x,y]=pos[i];const c=k.kids?(k.depth===1?COL[1]:COL[2]):COL[3];
 const lv=leaves(k),done=lv.filter(id=>LR[id]).length;
 let sub=k.kids?`${k.d}`:(learnable(k)&&LR[k.id]?"learned":k.type==="cmp"?"side by side":k.type==="scn"?"apply it":k.type==="quiz"?"test yourself":"");
-const prog=k.kids&&lv.length?` (${done}/${lv.length})`:"";
-s+=`<g class="nd" onclick="go('${k.id.replace(/'/g,"\\'")}')"><circle cx="${x}" cy="${y}" r="${k.kids?21:17}" fill="${c[0]}" stroke="${c[1]}" stroke-width="0.8" opacity="${learnable(k)&&LR[k.id]?1:.85}"/>${learnable(k)&&LR[k.id]?`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" style="font-size:14px;fill:#fff">✓</text>`:""}
+const prog=k.kids&&lv.length?` (${done}/${lv.length})`:"";const gid=jq(k.id);
+s+=`<g class="nd" tabindex="0" role="button" aria-label="${k.id}${sub||prog?": "+sub+prog:""}" onclick="go('${gid}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();go('${gid}')}"><circle cx="${x}" cy="${y}" r="${k.kids?21:17}" fill="${c[0]}" stroke="${c[1]}" stroke-width="0.8" opacity="${learnable(k)&&LR[k.id]?1:.85}"/>${learnable(k)&&LR[k.id]?`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" style="font-size:14px;fill:#fff">✓</text>`:""}
 <text x="${x}" y="${y+(k.kids?37:33)}" text-anchor="middle" style="font-size:13px;font-weight:500;fill:var(--text-primary)">${k.id}</text>
 ${sub||prog?`<text x="${x}" y="${y+(k.kids?53:49)}" text-anchor="middle" style="font-size:12px;fill:var(--text-secondary)">${sub}${prog}</text>`:""}</g>`;});
-return s+"</svg>";}
+s+="</svg>";
+const list=`<div class="klist">${kids.map(k=>{const lv=leaves(k),done=lv.filter(id=>LR[id]).length;const sub=k.kids?k.d+(lv.length?` (${done}/${lv.length})`:""):(learnable(k)&&LR[k.id]?"learned":"");return `<button onclick="go('${jq(k.id)}')"><span style="font-weight:500;color:var(--text-primary);font-size:14px;text-align:left">${learnable(k)&&LR[k.id]?"✓ ":""}${k.id}</span><span>${sub}</span></button>`;}).join("")}</div>`;
+return `<div class="kgraph">${s}</div>${list}`;}
 function toggleLearned(id){LR[id]=!LR[id];if(!LR[id])delete LR[id];saveLR();R();}
 function leafUI(n){const dom=path[0];const head=`<div class="lh"><div><div class="ttl">${n.id}</div><span class="pill">${dom}${n.type==="card"?" · "+AXOF[n.id]:""}</span></div>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="go('${n.path[n.path.length-2]}')"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back</button>${learnable(n)?`<button style="${LR[n.id]?OK:""}" onclick="toggleLearned('${n.id}')"><i class="ti ti-${LR[n.id]?"check":"square"}" aria-hidden="true"></i> ${LR[n.id]?"Learned":"Mark as learned"}</button>`:""}</div></div>`;
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button onclick="go('${jq(n.path[n.path.length-2])}')"><i class="ti ti-arrow-left" aria-hidden="true"></i> Back</button>${learnable(n)?`<button style="${LR[n.id]?OK:""}" onclick="toggleLearned('${jq(n.id)}')"><i class="ti ti-${LR[n.id]?"check":"square"}" aria-hidden="true"></i> ${LR[n.id]?"Learned":"Mark as learned"}</button>`:""}</div></div>`;
 let body;
 if(n.type==="card")body=`<div class="card">${cardUI(n.id)}</div>`;
 else if(n.type==="lab"){const l=LAB[n.id];body=`<div class="card"><div class="eli"><i class="ti ti-mood-smile" aria-hidden="true"></i> ${l.e}</div>${l.u()}<div class="say"><span style="font-weight:500">Say this in an interview:</span> ${l.s}</div></div>`;}
@@ -1145,17 +1167,22 @@ else if(n.type==="scn")body=scenUI();
 else if(n.type==="sim")body=simFrame();
 else body=quizUI();
 const sib=NODE[n.path[n.path.length-2]].kids,idx=sib.findIndex(k=>k.id===n.id),nx=sib[idx+1];
-return head+body+(nx?`<div class="row" style="justify-content:flex-end;margin-top:14px"><button onclick="go('${nx.id}')">Next: ${nx.id} <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>`:"");}
-function R(){const n=NODE[curId()];
+return head+body+(nx?`<div class="row" style="justify-content:flex-end;margin-top:14px"><button onclick="go('${jq(nx.id)}')">Next: ${nx.id} <i class="ti ti-arrow-right" aria-hidden="true"></i></button></div>`:"");}
+const FOC="button,input,select,textarea,[tabindex]:not([tabindex='-1'])";
+function R(){if(DRAG)return;
+const v=document.getElementById("view"),ae=document.activeElement;
+const fi=ae&&ae!==v&&v.contains(ae)?[...v.querySelectorAll(FOC)].indexOf(ae):-1;
+const n=NODE[curId()];
 document.getElementById("bc").innerHTML=crumbs();
 const all=leaves(TREE),done=all.filter(id=>LR[id]).length;
 document.getElementById("prog").textContent=`${done} of ${all.length} topics learned`;
-document.getElementById("view").innerHTML=n.kids?`<div class="hint">${n.depth===0?"Click a branch to open it. Every topic ends in a concept card or a hands-on lab.":"Click a node to go deeper."}</div>${graphUI(n)}`:leafUI(n);}
+v.innerHTML=n.kids?`<div class="hint">${n.depth===0?"Click a branch to open it. Every topic ends in a concept card or a hands-on lab.":"Click a node to go deeper."}</div>${graphUI(n)}`:leafUI(n);
+if(fi>=0){const el=v.querySelectorAll(FOC)[fi];if(el)try{el.focus({preventScroll:true})}catch(e){}}}
 function srch(v){const box=document.getElementById("res");v=v.trim().toLowerCase();if(!v){box.style.display="none";return;}
 const hits=Object.values(NODE).filter(n=>n.depth>0&&(n.id.toLowerCase().includes(v)||(T[n.id]&&T[n.id].o.toLowerCase().includes(v))||(LAB[n.id]&&LAB[n.id].e.toLowerCase().includes(v)))).slice(0,8);
-box.innerHTML=hits.length?hits.map(n=>`<button onclick="go('${n.id}')">${n.id}<span>${n.path.slice(0,-1).join(" / ")||"branch"}</span></button>`).join(""):`<div style="padding:8px 12px;font-size:13px;color:var(--text-secondary)">No match</div>`;box.style.display="block";}
+box.innerHTML=hits.length?hits.map(n=>`<button onclick="go('${jq(n.id)}')">${n.id}<span>${n.path.slice(0,-1).join(" / ")||"branch"}</span></button>`).join(""):`<div style="padding:8px 12px;font-size:13px;color:var(--text-secondary)">No match</div>`;box.style.display="block";}
 document.addEventListener("click",e=>{if(!e.target.closest(".search"))document.getElementById("res").style.display="none";});
-R();
+route();
 </script>
 <template id="sim-src">
 <!DOCTYPE html>
@@ -1205,6 +1232,7 @@ table.t{border-collapse:collapse;font-size:13.5px;width:100%}table.t td,table.t 
 .meter{border:0.5px solid var(--border);border-radius:8px;padding:10px}.meter .v{font-size:20px;font-weight:500}
 .scn{cursor:pointer;transition:border-color .15s}.scn:hover{border-color:var(--accb)}
 .nd{cursor:pointer}.nd:hover circle{opacity:.75}
+.nd:focus{outline:none}.nd:focus-visible circle{stroke:var(--accb);stroke-width:3}
 ul.s{margin:6px 0 0;padding-left:20px;font-size:14px;line-height:1.65}
 </style>
 </head>
@@ -1339,16 +1367,20 @@ function ss(){return SS[UI.sc]||(SS[UI.sc]={q:[],ev:{},er:{},sel:[],dr:{},cb:{},
 const scn=()=>SCN.find(s=>s.id===UI.sc);
 
 /* ================= RENDER ================= */
-function R(){const T=[["framework","ti-hierarchy-2","Framework"],["sim","ti-player-play","Simulator"],["tools","ti-tool","Toolbox"],["numbers","ti-calculator","Numbers"]];
+const FOC="button,input,select,textarea,[tabindex]:not([tabindex='-1'])";
+function R(){const ae=document.activeElement,box=ae&&$("view").contains(ae)?$("view"):ae&&$("tabs").contains(ae)?$("tabs"):null;
+const fi=box?[...box.querySelectorAll(FOC)].indexOf(ae):-1;
+const T=[["framework","ti-hierarchy-2","Framework"],["sim","ti-player-play","Simulator"],["tools","ti-tool","Toolbox"],["numbers","ti-calculator","Numbers"]];
 $("tabs").innerHTML=T.map(([k,i,l])=>`<button class="${UI.tab===k?"on":""}" onclick="UI.tab='${k}';R()"><i class="ti ${i}" aria-hidden="true"></i>${l}</button>`).join("");
-$("view").innerHTML=UI.tab==="framework"?fwUI():UI.tab==="sim"?(UI.sc?simUI():pickUI()):UI.tab==="tools"?toolUI():numUI();}
+$("view").innerHTML=UI.tab==="framework"?fwUI():UI.tab==="sim"?(UI.sc?simUI():pickUI()):UI.tab==="tools"?toolUI():numUI();
+if(box&&fi>=0){const el=box.querySelectorAll(FOC)[fi];if(el)try{el.focus({preventScroll:true})}catch(e){}}}
 
 function fwUI(){const cx=340,cy=200,Rr=150,C=[["#7F77DD","#534AB7"],["#1D9E75","#0F6E56"],["#D85A30","#993C1D"],["#D4537E","#993556"],["#BA7517","#854F0B"],["#378ADD","#185FA5"]];
 let s=`<svg width="100%" viewBox="0 0 680 410" role="img" aria-label="The six steps of a system design interview">`;
 const P=FW.map((f,i)=>{const a=-Math.PI/2+i*2*Math.PI/FW.length;return [cx+Rr*Math.cos(a),cy+Rr*Math.sin(a)];});
 P.forEach(([x,y],i)=>{const [x2,y2]=P[(i+1)%P.length];s+=`<line x1="${x}" y1="${y}" x2="${x2}" y2="${y2}" stroke="var(--borders)" stroke-width="0.8" stroke-dasharray="4 4"/>`;});
 s+=`<circle cx="${cx}" cy="${cy}" r="42" fill="#888780" opacity=".9"/><text x="${cx}" y="${cy-6}" text-anchor="middle" style="font-size:13px;fill:#fff;font-weight:500">45-minute</text><text x="${cx}" y="${cy+12}" text-anchor="middle" style="font-size:13px;fill:#fff;font-weight:500">interview</text>`;
-FW.forEach((f,i)=>{const [x,y]=P[i];s+=`<g class="nd" onclick="UI.fw=${i};R()"><circle cx="${x}" cy="${y}" r="${UI.fw===i?28:24}" fill="${C[i][0]}" stroke="${C[i][1]}" stroke-width="${UI.fw===i?3:0.8}"/><text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="central" style="font-size:15px;fill:#fff;font-weight:500">${i+1}</text><text x="${x}" y="${y+44}" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text)">${f.n}</text><text x="${x}" y="${y+60}" text-anchor="middle" style="font-size:12px;fill:var(--text2)">${f.t}</text></g>`;});
+FW.forEach((f,i)=>{const [x,y]=P[i];s+=`<g class="nd" tabindex="0" role="button" aria-label="Step ${i+1}: ${f.n}" onclick="UI.fw=${i};R()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.fw=${i};R()}"><circle cx="${x}" cy="${y}" r="${UI.fw===i?28:24}" fill="${C[i][0]}" stroke="${C[i][1]}" stroke-width="${UI.fw===i?3:0.8}"/><text x="${x}" y="${y+1}" text-anchor="middle" dominant-baseline="central" style="font-size:15px;fill:#fff;font-weight:500">${i+1}</text><text x="${x}" y="${y+44}" text-anchor="middle" style="font-size:14px;font-weight:500;fill:var(--text)">${f.n}</text><text x="${x}" y="${y+60}" text-anchor="middle" style="font-size:12px;fill:var(--text2)">${f.t}</text></g>`;});
 s+="</svg>";const f=FW[UI.fw];
 return `<div class="hint">Every system design interview follows this loop. Click a step.</div>${s}
 <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span class="big">${UI.fw+1}. ${f.n}</span><span class="pill">${f.t}</span></div>
@@ -1358,7 +1390,7 @@ return `<div class="hint">Every system design interview follows this loop. Click
 <div class="row" style="margin-top:14px"><button ${UI.fw===0?"disabled":""} onclick="UI.fw--;R()">Previous step</button><button ${UI.fw===FW.length-1?"disabled":""} onclick="UI.fw++;R()">Next step</button><button class="on" onclick="UI.tab='sim';R()"><i class="ti ti-player-play" aria-hidden="true"></i> Practice in the simulator</button></div></div>`;}
 
 function pickUI(){return `<div class="hint">Pick a mock interview. Each takes about 15 to 20 minutes to play through.</div>
-<div class="grid2" style="margin-top:10px">${SCN.map(s=>`<div class="card scn" onclick="UI.sc='${s.id}';UI.step=0;R()"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:500;font-size:16px">${s.title}</span><span class="pill">${s.lvl}</span></div><div class="hint" style="margin-top:4px">${s.co}</div><div class="note">${s.prompt}</div><div style="margin-top:8px">${s.focus.map(x=>`<span class="pill">${x}</span>`).join("")}</div>${BEST[s.id]!==undefined?`<div class="hint" style="margin-top:8px">Best score: ${BEST[s.id]}%</div>`:""}</div>`).join("")}</div>`;}
+<div class="grid2" style="margin-top:10px">${SCN.map(s=>`<div class="card scn" role="button" tabindex="0" onclick="UI.sc='${s.id}';UI.step=0;R()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.sc='${s.id}';UI.step=0;R()}"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:500;font-size:16px">${s.title}</span><span class="pill">${s.lvl}</span></div><div class="hint" style="margin-top:4px">${s.co}</div><div class="note">${s.prompt}</div><div style="margin-top:8px">${s.focus.map(x=>`<span class="pill">${x}</span>`).join("")}</div>${BEST[s.id]!==undefined?`<div class="hint" style="margin-top:8px">Best score: ${BEST[s.id]}%</div>`:""}</div>`).join("")}</div>`;}
 
 const STEPS=["Clarify","Estimate","Architect","Break it","Defend","Scorecard"];
 function simUI(){const s=scn();
@@ -1425,8 +1457,7 @@ return `<div class="row" style="margin-top:0">${cats.map(c=>`<button class="${UI
 <div class="grid2">${list.map(t=>`<div class="card"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-weight:500">${t[1]}</span><span class="pill">${t[0]}</span></div><div class="note" style="margin-top:4px">${t[2]}</div><div class="note"><span style="color:var(--ok);font-weight:500">Use when:</span> ${t[3]}</div><div class="note" style="margin-top:4px"><span style="color:var(--bad);font-weight:500">Avoid when:</span> ${t[4]}</div></div>`).join("")}</div>
 <div class="callout" style="margin-top:14px">Interview rule: never name a tool without the requirement it serves. "Kafka, because we need replay and ordering per card" beats "Kafka, because it's standard".</div>`;}
 
-function numUI(){const c=UI.calc,ev=c.dau*c.epu,avg=ev/86400,pk=avg*c.peak,gb=ev*c.size/1e9,pkmb=pk*c.size/1e6,tb=gb*c.ret/c.comp/1000,cost=tb*23;
-const f=n=>n>=1e9?(n/1e9).toFixed(1)+" billion":n>=1e6?(n/1e6).toFixed(1)+" million":n>=1e3?Math.round(n).toLocaleString():n.toFixed(1);
+function numUI(){const c=UI.calc;
 const inp=(k,l,st)=>`<label style="display:flex;flex-direction:column;gap:4px;font-size:13px">${l}<input type="number" step="${st||1}" value="${c[k]}" oninput="UI.calc.${k}=Math.max(+this.value||0,0.0001);document.getElementById('calcout').innerHTML=calcOut()"></label>`;
 return `<div class="card"><div style="font-weight:500"><i class="ti ti-calculator" aria-hidden="true"></i> Back-of-envelope calculator</div>
 <div class="grid4" style="margin-top:10px">${inp("dau","Daily active users")}${inp("epu","Events per user per day")}${inp("size","Bytes per event")}${inp("peak","Peak factor (x average)",0.5)}${inp("ret","Retention (days)")}${inp("comp","Compression ratio",0.5)}</div>
